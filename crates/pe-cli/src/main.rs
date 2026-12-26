@@ -73,9 +73,10 @@ enum Command {
         /// NAME=VALUE: photos, looks, ai or hermes_url.
         #[arg(long = "set")]
         set: Vec<String>,
-        /// Read the Hermes key from standard input and save it in its private file.
-        #[arg(long)]
-        hermes_key: bool,
+        /// Read the key for this AI (hermes, openai or gemini) from standard input and save it in its
+        /// private file.
+        #[arg(long, value_name = "AI")]
+        key: Option<String>,
     },
     /// Runs a job of darktable's panel.
     #[command(hide = true)]
@@ -140,18 +141,19 @@ enum Command {
         #[arg(long, requires = "ai")]
         review: bool,
         /// The AI for --looks and --review: `claude` (the API), `claude-code` (your Claude subscription, through
-        /// Claude Code), `ollama` (a local model), `hermes` (Hermes Agent) or `mock:FILE`. Only small
+        /// Claude Code), `ollama` (a local model), `hermes` (Hermes Agent), `openai`, `gemini` or `mock:FILE`. Only small
         /// metadata-free previews of the photos and the references are sent.
         #[arg(long)]
         ai: Option<String>,
-        /// The model (default: claude-opus-5-5 for Claude, gemma4:12b for Ollama).
+        /// The model (default: claude-opus-5-5 for Claude, gemma4:12b for Ollama,
+        /// gpt-6.2-sol for OpenAI, gemini-helium for Gemini).
         #[arg(long, requires = "ai")]
         ai_model: Option<String>,
         /// The service's address, if not the default.
         #[arg(long, requires = "ai")]
         ai_url: Option<String>,
-        /// A file with the API key of `hermes` (instead of API_SERVER_KEY), so it is not on the
-        /// command line.
+        /// A file with the API key of `hermes`, `openai` or `gemini` (instead of API_SERVER_KEY,
+        /// OPENAI_API_KEY or GEMINI_API_KEY), so it is not on the command line.
         #[arg(long, requires = "ai")]
         ai_key_file: Option<PathBuf>,
         /// How far toward the reference's look, from 0 (dtpilot's edit) to 1 (as close as the
@@ -191,17 +193,18 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
         /// The AI: `claude` (the API), `claude-code` (your Claude subscription, through Claude
-        /// Code), `ollama` (a local model), `hermes` (Hermes Agent) or `mock:FILE` (replayed answers).
+        /// Code), `ollama` (a local model), `hermes` (Hermes Agent), `openai`, `gemini` or `mock:FILE` (replayed answers).
         #[arg(long)]
         ai: String,
-        /// The model (default: claude-opus-5-5 for Claude, gemma4:12b for Ollama).
+        /// The model (default: claude-opus-5-5 for Claude, gemma4:12b for Ollama,
+        /// gpt-6.2-sol for OpenAI, gemini-helium for Gemini).
         #[arg(long)]
         ai_model: Option<String>,
         /// The service's address, if not the default.
         #[arg(long)]
         ai_url: Option<String>,
-        /// A file with the API key of `hermes` (instead of API_SERVER_KEY), so it is not on the
-        /// command line.
+        /// A file with the API key of `hermes`, `openai` or `gemini` (instead of API_SERVER_KEY,
+        /// OPENAI_API_KEY or GEMINI_API_KEY), so it is not on the command line.
         #[arg(long)]
         ai_key_file: Option<PathBuf>,
         /// A folder of look references: also show which one `autopilot --looks` would pick for
@@ -495,8 +498,8 @@ fn run(cli: Cli) -> Result<()> {
             print!("{}", install::run(confirm, uninstall)?);
             Ok(())
         }
-        Command::Settings { set, hermes_key } => {
-            print!("{}", settings::run(&set, hermes_key)?);
+        Command::Settings { set, key } => {
+            print!("{}", settings::run(&set, key.as_deref())?);
             Ok(())
         }
         Command::Job { file } => job::run(&file),

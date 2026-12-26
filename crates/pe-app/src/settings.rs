@@ -12,7 +12,7 @@ use eframe::egui;
 use crate::{quiet, setup::dtpilot};
 
 /// `--ai` names, as the panel calls them, and what each needs.
-const AIS: [(&str, &str, &str); 4] = [
+const AIS: [(&str, &str, &str); 6] = [
     (
         "ollama",
         "gemma (on this computer)",
@@ -33,11 +33,29 @@ const AIS: [(&str, &str, &str); 4] = [
         "Hermes Agent (your server)",
         "Sends your server small previews without metadata; it passes them on to the model it uses.",
     ),
+    (
+        "openai",
+        "OpenAI, paid API (internet)",
+        "Needs an API key from platform.openai.com. Sends OpenAI small previews without metadata, billed to your API account.",
+    ),
+    (
+        "gemini",
+        "Google Gemini, API (internet)",
+        "Needs an API key from aistudio.google.com. Sends Google small previews without metadata. With a free key, \
+         Google may use them to improve its products and people there may see them; with a paid one it does not.",
+    ),
+];
+
+/// The AIs that need a key, and what the empty field says.
+const KEYS: [(&str, &str); 3] = [
+    ("hermes", "API_SERVER_KEY on the server"),
+    ("openai", "API key"),
+    ("gemini", "API key"),
 ];
 
 type Values = BTreeMap<String, String>;
-/// Changes to make (NAME=VALUE) and a key to save; gives the settings after that.
-type Store = Box<dyn Fn(&[String], &str) -> Result<Values>>;
+/// Changes to make (NAME=VALUE), and an AI with a key to save for it; gives the settings after that.
+type Store = Box<dyn Fn(&[String], Option<(&str, &str)>) -> Result<Values>>;
 /// Asks for a folder.
 type Pick = Box<dyn Fn() -> Option<PathBuf>>;
 
@@ -46,20 +64,20 @@ pub struct Settings {
     pick: Pick,
     kept: Values,
     now: Values,
-    /// A typed Hermes key, until it is saved.
+    /// A typed key for the picked AI, until it is saved.
     key: String,
     /// What the last save said, and whether it worked.
     told: Option<(bool, String)>,
 }
 
-fn store(changes: &[String], key: &str) -> Result<Values> {
+fn store(changes: &[String], key: Option<(&str, &str)>) -> Result<Values> {
     let mut command = quiet(dtpilot()?);
     command.arg("settings");
     for change in changes {
         command.arg(format!("--set={change}"));
     }
-    if !key.is_empty() {
-        command.arg("--hermes-key");
+    if let Some((ai, _)) = key {
+        command.arg(format!("--key={ai}"));
     }
     let mut child = command
         .stdin(Stdio::piped())
@@ -72,7 +90,7 @@ fn store(changes: &[String], key: &str) -> Result<Values> {
         .stdin
         .take()
         .context("no way to dtpilot")?
-        .write_all(key.as_bytes())
+        .write_all(key.map_or("", |k| k.1).as_bytes())
         .ok();
     let output = child.wait_with_output()?;
     let errors = String::from_utf8_lossy(&output.stderr);
@@ -98,7 +116,7 @@ impl Settings {
     }
 
     fn new(store: Store, pick: Pick) -> Self {
-        let (kept, told) = match store(&[], "") {
+        let (kept, told) = match store(&[], None) {
             Ok(values) => (values, None),
             Err(error) => (Values::new(), Some((false, format!("{error:#}")))),
         };
@@ -119,7 +137,9 @@ impl Settings {
             .filter(|(name, value)| self.kept.get(*name) != Some(value))
             .map(|(name, value)| format!("{name}={value}"))
             .collect();
-        self.told = Some(match (self.store)(&changes, &self.key) {
+        let ai = self.now.get("ai").map_or("", String::as_str);
+        let key = (!self.key.is_empty()).then_some((ai, self.key.as_str()));
+        self.told = Some(match (self.store)(&changes, key) {
             Ok(values) => {
                 self.key.clear();
                 self.now.clone_from(&values);
@@ -175,27 +195,26 @@ impl Settings {
             .selected_text(picked.1)
             .show_ui(ui, |ui| {
                 for (name, label, _) in AIS {
-                    ui.selectable_value(ai, name.to_owned(), label);
+                    if ui.selectable_value(ai, name.to_owned(), label).changed() {
+                        // Never one service's key for another.
+                        self.key.clear();
+                    }
                 }
             });
         ui.label(egui::RichText::new(picked.2).weak());
-        if picked.0 == "hermes" {
-            let saved = self.kept.contains_key("hermes_key");
-            let hint = if saved {
+        if let Some((name, hint)) = KEYS.iter().find(|k| k.0 == picked.0) {
+            let hint = if self.kept.contains_key(&format!("{name}_key")) {
                 "saved; type a new one to replace it"
             } else {
-                "API_SERVER_KEY on the server"
+                hint
             };
-            let url = self.now.entry("hermes_url".to_owned()).or_default();
-            let fields = [
-                ("address", egui::TextEdit::singleline(url)),
-                (
-                    "key",
-                    egui::TextEdit::singleline(&mut self.key)
-                        .password(true)
-                        .hint_text(hint),
-                ),
-            ];
+            let mut fields = Vec::new();
+            if *name == "hermes" {
+                let url = self.now.entry("hermes_url".to_owned()).or_default();
+                fields.push(("address", egui::TextEdit::singleline(url)));
+            }
+            let key = egui::TextEdit::singleline(&mut self.key);
+            fields.push(("key", key.password(true).hint_text(hint)));
             for (label, field) in fields {
                 ui.horizontal(|ui| {
                     let title = ui.add_sized([60.0, 20.0], egui::Label::new(label));
@@ -244,8 +263,9 @@ pub mod tests {
         let kept = RefCell::new(kept);
         let calls = Calls::default();
         let log = calls.clone();
-        let store = move |changes: &[String], key: &str| {
-            log.borrow_mut().push((changes.to_vec(), key.to_owned()));
+        let store = move |changes: &[String], key: Option<(&str, &str)>| {
+            let key = key.map_or(String::new(), |(ai, key)| format!("{ai}: {key}"));
+            log.borrow_mut().push((changes.to_vec(), key));
             anyhow::ensure!(!changes.iter().any(|c| c.contains("bad")), "a bad folder");
             let mut kept = kept.borrow_mut();
             for (name, value) in changes.iter().filter_map(|c| c.split_once('=')) {
@@ -280,10 +300,44 @@ pub mod tests {
         harness.run_steps(3);
         assert_eq!(
             calls.borrow().last().unwrap(),
-            &(vec!["photos=/a;/nas".to_owned()], "s3cret".to_owned())
+            &(
+                vec!["photos=/a;/nas".to_owned()],
+                "hermes: s3cret".to_owned()
+            )
         );
         assert!(harness.state().key.is_empty());
         harness.get_by_label_contains("Saved.");
+    }
+
+    #[test]
+    fn a_key_typed_for_one_service_never_goes_to_another() {
+        let (mut settings, calls) =
+            stand_in(&[("photos", "/a"), ("looks", "/l"), ("ai", "openai")]);
+        settings.key = "for-openai".to_owned();
+        let mut harness = Harness::new_ui_state(|ui, s: &mut Settings| s.show(ui), settings);
+        assert!(harness.query_by_label("address").is_none());
+        harness.get_by_role(egui::accesskit::Role::ComboBox).click();
+        harness.run_steps(3);
+        harness
+            .get_by_label("Google Gemini, API (internet)")
+            .click();
+        harness.run_steps(3);
+        assert_eq!(harness.state().now["ai"], "gemini");
+        assert!(harness.state().key.is_empty());
+        harness.get_by_label_contains("With a free key");
+        harness.get_by_label("key").focus();
+        harness.run_steps(2);
+        harness.get_by_label("key").type_text("for-gemini");
+        harness.run_steps(3);
+        harness.get_by_label("save settings").click();
+        harness.run_steps(3);
+        assert_eq!(
+            calls.borrow().last().unwrap(),
+            &(
+                vec!["ai=gemini".to_owned()],
+                "gemini: for-gemini".to_owned()
+            )
+        );
     }
 
     #[test]

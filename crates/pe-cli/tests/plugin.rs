@@ -120,14 +120,21 @@ fn the_setup_windows_choices_are_taken_over_once() {
 }
 
 #[test]
-fn the_hermes_key_is_asked_for_and_kept_private() {
+fn keys_are_asked_for_and_kept_private() {
     let (dir, fake) = scratch();
     fs::write(dir.path().join("refuse"), "").unwrap();
     lua("hermes", dir.path(), &fake);
     let read = |name: &str| fs::read_to_string(dir.path().join(name)).unwrap();
     assert_eq!(read("mode").trim(), "600");
     assert_eq!(read("key").trim(), "s3cret");
-    assert!(!dir.path().join(".local/share/dtpilot/hermes-key").exists());
+    let data = dir.path().join(".local/share/dtpilot");
+    assert!(!data.join("hermes-key").exists());
+    let openai = data.join("openai-key");
+    assert_eq!(fs::read_to_string(&openai).unwrap().trim(), "for openai");
+    assert_eq!(
+        fs::metadata(openai).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
 }
 
 #[test]

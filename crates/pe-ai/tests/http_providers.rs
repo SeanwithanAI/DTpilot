@@ -165,6 +165,7 @@ fn an_openai_compatible_server_gets_a_data_url_and_needs_no_key() {
         base_url: format!("{url}/v1"),
         temperature: Some(0.0),
         schema_in_text: false,
+        thinks: false,
     };
     let request = request();
     let reply = provider.ask(&request).unwrap();
@@ -200,6 +201,49 @@ fn an_openai_compatible_server_gets_a_data_url_and_needs_no_key() {
         ..plain
     };
     assert!(question(&hermes.body(&request)).contains("JSON Schema"));
+    // OpenAI's own models refuse `max_tokens`, and their thinking counts too.
+    let openai = OpenAiCompatible {
+        thinks: true,
+        ..hermes
+    };
+    assert_eq!(body["max_tokens"], request.max_tokens);
+    let body = openai.body(&request);
+    assert!(body.get("max_tokens").is_none());
+    assert!(body["max_completion_tokens"].as_u64().unwrap() > u64::from(request.max_tokens));
+    assert_eq!(body["reasoning_effort"], "low");
+}
+
+#[test]
+fn geminis_key_and_model_are_checked_without_a_picture() {
+    let check = |status, answer| {
+        let (url, asked) = stand_in(status, answer);
+        let gemini = Gemini {
+            api_key: "g-key".into(),
+            model: "gemini-test".into(),
+            base_url: url,
+        };
+        let result = gemini.check().map_err(|e| e.to_string());
+        let asked = asked.recv().unwrap();
+        assert_eq!(
+            asked.request_line,
+            "GET /v1beta/models/gemini-test HTTP/1.1"
+        );
+        assert_eq!(asked.header("x-goog-api-key"), Some("g-key"));
+        result
+    };
+    check(200, json!({"name": "models/gemini-test"})).unwrap();
+    let wrong = json!({"error": {"code": 400, "details": [{"reason": "API_KEY_INVALID"}]}});
+    let error = check(400, wrong).unwrap_err();
+    assert!(
+        error.contains("key was not accepted") && !error.contains("g-key"),
+        "{error}"
+    );
+    assert!(
+        check(404, json!({}))
+            .unwrap_err()
+            .contains("no model gemini-test")
+    );
+    assert!(check(500, json!({})).unwrap_err().contains("error 500"));
 }
 
 #[test]

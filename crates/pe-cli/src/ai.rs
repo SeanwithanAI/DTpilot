@@ -1,6 +1,6 @@
 //! Choosing the AI provider from the command line (Phase 4): `--ai claude`, `--ai
 //! claude-code` (the owner's Claude subscription), `--ai ollama` (a local model), `--ai hermes` (the
-//! owner's Hermes Agent), or `--ai mock:FILE` (answers replayed from a JSON list, to try the
+//! owner's Hermes Agent), `--ai openai`, `--ai gemini` (each with the owner's API key), or `--ai mock:FILE` (answers replayed from a JSON list, to try the
 //! commands without any model). The network providers exist only in a build with the `ai` feature.
 
 use std::path::Path;
@@ -27,8 +27,8 @@ pub fn provider(
     key_file: Option<&Path>,
 ) -> Result<Box<dyn Provider>> {
     anyhow::ensure!(
-        key_file.is_none() || spec == "hermes",
-        "--ai-key-file is only for hermes"
+        key_file.is_none() || pe_output::KEY_AIS.contains(&spec),
+        "--ai-key-file is only for hermes, openai and gemini"
     );
     if let Some(file) = spec.strip_prefix("mock:") {
         let text = std::fs::read_to_string(Path::new(file))
@@ -40,6 +40,20 @@ pub fn provider(
     network(spec, model, url, key_file)
 }
 
+/// The owner's key for `who`, from the key file or this environment variable.
+#[cfg(feature = "ai")]
+fn key(file: Option<&Path>, who: &str, variable: &str) -> Result<String> {
+    let key = match file {
+        Some(file) => std::fs::read_to_string(file)
+            .with_context(|| format!("cannot read the key file {}", file.display()))?,
+        None => std::env::var(variable)
+            .with_context(|| format!("{who} needs a key: --ai-key-file, or {variable}"))?,
+    };
+    let key = key.trim().to_owned();
+    anyhow::ensure!(!key.is_empty(), "the {who} key is empty");
+    Ok(key)
+}
+
 #[cfg(feature = "ai")]
 fn network(
     spec: &str,
@@ -48,7 +62,7 @@ fn network(
     key_file: Option<&Path>,
 ) -> Result<Box<dyn Provider>> {
     use pe_ai::claude_code::ClaudeCode;
-    use pe_ai::http::{Anthropic, OpenAiCompatible, check_server, hermes_url};
+    use pe_ai::http::{Anthropic, Gemini, OpenAiCompatible, check_server, hermes_url};
     match spec {
         "claude" | "anthropic" => {
             let mut claude = Anthropic::from_env(model.unwrap_or(Anthropic::DEFAULT_MODEL))?;
@@ -63,21 +77,13 @@ fn network(
             base_url: url.unwrap_or(DEFAULT_OLLAMA_URL).to_owned(),
             temperature: Some(0.0),
             schema_in_text: false,
+            thinks: false,
         })),
         "claude-code" => Ok(Box::new(ClaudeCode::new(
             model.unwrap_or(Anthropic::DEFAULT_MODEL),
         ))),
         "hermes" => {
-            let key = match key_file {
-                Some(file) => std::fs::read_to_string(file)
-                    .with_context(|| format!("cannot read the key file {}", file.display()))?,
-                None => std::env::var("API_SERVER_KEY").context(
-                    "Hermes needs its API server's key: --ai-key-file, or API_SERVER_KEY as in \
-                     ~/.hermes/.env",
-                )?,
-            };
-            let key = key.trim().to_owned();
-            anyhow::ensure!(!key.is_empty(), "the Hermes key is empty");
+            let key = key(key_file, "Hermes", "API_SERVER_KEY")?;
             let base_url = hermes_url(url.unwrap_or(DEFAULT_HERMES_URL))?;
             // Before any photo is edited: a wrong key would only show as "the AI did not answer".
             check_server(&base_url, &key).context("Hermes")?;
@@ -87,10 +93,39 @@ fn network(
                 base_url,
                 temperature: None,
                 schema_in_text: true,
+                thinks: false,
             }))
         }
+        "openai" => {
+            let openai = OpenAiCompatible {
+                api_key: Some(key(key_file, "OpenAI", "OPENAI_API_KEY")?),
+                model: model.unwrap_or(OpenAiCompatible::DEFAULT_MODEL).to_owned(),
+                // The same rule as for Hermes: the key goes to another computer only by https.
+                base_url: hermes_url(url.unwrap_or(OpenAiCompatible::DEFAULT_URL))?,
+                temperature: None,
+                schema_in_text: false,
+                thinks: true,
+            };
+            check_server(
+                &openai.base_url,
+                openai.api_key.as_deref().unwrap_or_default(),
+            )
+            .context("OpenAI")?;
+            Ok(Box::new(openai))
+        }
+        "gemini" => {
+            let url = url.unwrap_or(Gemini::DEFAULT_URL);
+            hermes_url(url)?;
+            let gemini = Gemini {
+                api_key: key(key_file, "Gemini", "GEMINI_API_KEY")?,
+                model: model.unwrap_or(Gemini::DEFAULT_MODEL).to_owned(),
+                base_url: url.to_owned(),
+            };
+            gemini.check().context("Gemini")?;
+            Ok(Box::new(gemini))
+        }
         other => bail!(
-            "unknown AI provider `{other}`: use claude, claude-code, ollama, hermes or mock:FILE"
+            "unknown AI provider `{other}`: use claude, claude-code, ollama, hermes, openai, gemini or mock:FILE"
         ),
     }
 }
@@ -103,12 +138,13 @@ fn network(
     _key_file: Option<&Path>,
 ) -> Result<Box<dyn Provider>> {
     match spec {
-        "claude" | "anthropic" | "claude-code" | "ollama" | "local" | "hermes" => bail!(
+        "claude" | "anthropic" | "claude-code" | "ollama" | "local" | "hermes" | "openai"
+        | "gemini" => bail!(
             "this dtpilot was built without AI, so it cannot contact `{spec}`: build it with \
              `cargo build -p pe-cli --features ai` (only mock:FILE works without it)"
         ),
         other => bail!(
-            "unknown AI provider `{other}`: use claude, claude-code, ollama, hermes or mock:FILE"
+            "unknown AI provider `{other}`: use claude, claude-code, ollama, hermes, openai, gemini or mock:FILE"
         ),
     }
 }

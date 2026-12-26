@@ -4,10 +4,10 @@ use std::io::Read;
 
 use anyhow::{Context, Result};
 use pe_core::places;
-use pe_output::{KEY_FILE_NAME, PANEL_AIS, read_settings, save_hermes_key, save_settings};
+use pe_output::{KEY_AIS, PANEL_AIS, key_file_name, read_settings, save_key, save_settings};
 
-/// Saves the changes (NAME=VALUE), and the Hermes key from standard input if asked. Returns the settings.
-pub fn run(changes: &[String], hermes_key: bool) -> Result<String> {
+/// Saves the changes (NAME=VALUE), and the key for the AI `key_for` from standard input. Returns the settings.
+pub fn run(changes: &[String], key_for: Option<&str>) -> Result<String> {
     let config =
         places::darktable_config_dir().context("cannot tell where darktable's settings are")?;
     let data = places::data_dir().context("cannot tell where dtpilot's files go")?;
@@ -23,10 +23,10 @@ pub fn run(changes: &[String], hermes_key: bool) -> Result<String> {
     if !changes.is_empty() {
         save_settings(&config, &data, &changes)?;
     }
-    if hermes_key {
+    if let Some(ai) = key_for {
         let mut key = String::new();
         std::io::stdin().take(10_000).read_to_string(&mut key)?;
-        save_hermes_key(&data, &key)?;
+        save_key(&data, ai, &key)?;
     }
     let mut text = String::new();
     let mut settings = read_settings(&config, &data);
@@ -45,8 +45,10 @@ pub fn run(changes: &[String], hermes_key: bool) -> Result<String> {
     for (name, value) in settings {
         text += &format!("{name}={value}\n");
     }
-    if data.join(KEY_FILE_NAME).is_file() {
-        text += "hermes_key=saved\n";
+    for ai in KEY_AIS {
+        if data.join(key_file_name(ai)).is_file() {
+            text += &format!("{ai}_key=saved\n");
+        }
     }
     Ok(text)
 }

@@ -9,7 +9,7 @@ use std::time::SystemTime;
 
 use anyhow::{Context, Result, ensure};
 
-use crate::{KEY_FILE_NAME, new_key_file, stamp_utc};
+use crate::{KEY_AIS, key_file_name, new_key_file, stamp_utc};
 
 /// The file in dtpilot's data folder that the panel reads.
 pub const SETUP_FILE_NAME: &str = "setup-settings";
@@ -20,7 +20,14 @@ const PREFIX: &str = "lua/dtpilot/";
 /// What the setup window can set, by the names of the panel's preferences.
 pub const SETTINGS: [&str; 4] = ["photos", "looks", "ai", "hermes_url"];
 /// The AIs of the panel, by their `--ai` name.
-pub const PANEL_AIS: [&str; 4] = ["ollama", "claude-code", "claude", "hermes"];
+pub const PANEL_AIS: [&str; 6] = [
+    "ollama",
+    "claude-code",
+    "claude",
+    "hermes",
+    "openai",
+    "gemini",
+];
 
 fn lines(text: &str) -> BTreeMap<&str, &str> {
     text.lines().filter_map(|l| l.split_once('=')).collect()
@@ -120,14 +127,15 @@ pub fn save_settings(config: &Path, data: &Path, changes: &[(String, String)]) -
         .with_context(|| format!("cannot write {}", file.display()))
 }
 
-/// Saves the key of the owner's Hermes in its private file.
-pub fn save_hermes_key(data: &Path, key: &str) -> Result<()> {
+/// Saves the owner's key for this AI in its private file.
+pub fn save_key(data: &Path, ai: &str, key: &str) -> Result<()> {
+    ensure!(KEY_AIS.contains(&ai), "{ai} takes no key");
     let key = key.trim();
     ensure!(
         !key.is_empty() && !key.contains(['\r', '\n']),
         "the key is empty or has a line break"
     );
-    let path = data.join(KEY_FILE_NAME);
+    let path = data.join(key_file_name(ai));
     new_key_file(&path)?;
     let mut file = fs::OpenOptions::new().write(true).open(&path)?;
     writeln!(file, "{key}").with_context(|| format!("cannot write {}", path.display()))
@@ -194,8 +202,8 @@ mod tests {
             );
         }
         assert!(!dir.path().join(SETUP_FILE_NAME).exists());
-        save_hermes_key(dir.path(), " secret\n").unwrap();
-        let key = dir.path().join(KEY_FILE_NAME);
+        save_key(dir.path(), "gemini", " secret\n").unwrap();
+        let key = dir.path().join("gemini-key");
         assert_eq!(fs::read_to_string(&key).unwrap(), "secret\n");
         #[cfg(unix)]
         {
@@ -205,6 +213,7 @@ mod tests {
                 0o600
             );
         }
-        assert!(save_hermes_key(dir.path(), " ").is_err());
+        assert!(save_key(dir.path(), "openai", " ").is_err());
+        assert!(save_key(dir.path(), "claude", "secret").is_err());
     }
 }

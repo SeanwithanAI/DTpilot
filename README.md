@@ -136,10 +136,16 @@ metadata.
 | Claude, your plan | internet | Claude Code, signed in |
 | Claude, paid API | internet, billed | `ant auth login`, or `ANTHROPIC_API_KEY` |
 | Hermes Agent | your server | its address and key |
+| OpenAI | internet, billed | an API key from [platform.openai.com](https://platform.openai.com) |
+| Google Gemini | internet; free and paid keys | an API key from [aistudio.google.com](https://aistudio.google.com) |
 
 ![Hermes Agent in the panel](docs/images/panel-hermes.png)
 
-The Hermes key is saved in a file only you can read. A server on the internet needs an `https` address.
+Each key is saved in a file only you can read; type it in the setup window or in the panel. A Hermes server on the internet
+needs an `https` address. **With a free Gemini key, Google may use what is sent to improve its products, and people
+there may see it;** with a paid one it does not.
+
+OpenAI and Gemini are new and have not been tried with a real account yet.
 
 ## If something goes wrong
 

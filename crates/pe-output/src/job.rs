@@ -102,15 +102,23 @@ impl JobFiles {
     }
 }
 
-/// The only name a key file may have.
-pub const KEY_FILE_NAME: &str = "hermes-key";
+/// The AIs that need a key from the owner, by their `--ai` name.
+pub const KEY_AIS: [&str; 3] = ["hermes", "openai", "gemini"];
+
+/// The file in dtpilot's data folder with the key for this AI. No key file has another name.
+pub fn key_file_name(ai: &str) -> String {
+    format!("{ai}-key")
+}
 
 /// Makes `path` an empty file that only its owner can read, for the panel to put a key in, and
 /// replaces the one there. On Windows the user's own folders are private already.
 pub fn new_key_file(path: &Path) -> Result<()> {
     ensure!(
-        path.is_absolute() && path.file_name().is_some_and(|n| n == KEY_FILE_NAME),
-        "a key file is called {KEY_FILE_NAME}, not {}",
+        path.is_absolute()
+            && path
+                .file_name()
+                .is_some_and(|n| KEY_AIS.iter().any(|ai| n == key_file_name(ai).as_str())),
+        "{} is not the name of a key file",
         path.display()
     );
     if let Some(folder) = path.parent() {
@@ -156,7 +164,7 @@ mod tests {
     #[test]
     fn a_key_file_is_new_and_private() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("dtpilot").join(KEY_FILE_NAME);
+        let path = dir.path().join("dtpilot").join(key_file_name("openai"));
         new_key_file(&path).unwrap();
         fs::write(&path, "old").unwrap();
         new_key_file(&path).unwrap();
@@ -168,5 +176,6 @@ mod tests {
             0o600
         );
         assert!(new_key_file(&dir.path().join("photo.ARW")).is_err());
+        assert!(new_key_file(&dir.path().join("other-key")).is_err());
     }
 }

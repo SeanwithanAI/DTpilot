@@ -12,7 +12,7 @@ use std::time::SystemTime;
 
 use anyhow::{Context, Result, ensure};
 
-use crate::{KEY_FILE_NAME, SETUP_FILE_NAME, stamp_utc};
+use crate::{KEY_AIS, SETUP_FILE_NAME, key_file_name, stamp_utc};
 
 /// The line of `luarc` that starts the panel.
 pub const LUARC_LINE: &str = "require \"dtpilot\"";
@@ -112,9 +112,9 @@ impl Plan {
         }
         let mut files = vec![
             places.config.join("lua").join("dtpilot.lua"),
-            places.data.join(KEY_FILE_NAME),
             places.data.join(SETUP_FILE_NAME),
         ];
+        files.extend(KEY_AIS.map(|ai| places.data.join(key_file_name(ai))));
         files.extend(program_names().map(|n| places.programs.join(n)));
         files.retain(|f| fs::symlink_metadata(f).is_ok());
         steps.extend(files.into_iter().map(Step::Remove));
@@ -259,12 +259,18 @@ mod tests {
         assert_eq!(update.describe().len(), 1);
         update.carry_out().unwrap();
 
-        fs::write(places.data.join(KEY_FILE_NAME), "key").unwrap();
+        for ai in KEY_AIS {
+            fs::write(places.data.join(key_file_name(ai)), "key").unwrap();
+        }
         fs::write(places.data.join("taste.json"), "{}").unwrap();
         Plan::uninstall(&places).unwrap().carry_out().unwrap();
         assert_eq!(fs::read_to_string(&luarc).unwrap(), format!("{own}\n"));
         assert!(!places.config.join("lua/dtpilot.lua").exists());
-        assert!(!places.data.join(KEY_FILE_NAME).exists());
+        assert!(
+            KEY_AIS
+                .iter()
+                .all(|ai| !places.data.join(key_file_name(ai)).exists())
+        );
         assert!(places.data.join("taste.json").is_file());
         assert_eq!(fs::read_dir(&places.programs).unwrap().count(), 0);
         assert!(Plan::uninstall(&places).unwrap().is_empty());

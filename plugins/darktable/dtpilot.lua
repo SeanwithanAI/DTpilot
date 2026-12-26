@@ -34,7 +34,15 @@ local AIS = {
   { flag = "claude", label = "Claude, paid API (internet)",
     note = "AI: Claude, over the internet, billed to your API account.\nSends Anthropic small previews without metadata of\n%s." },
   { flag = "hermes", label = "Hermes Agent (your server)",
-    note = "AI: your Hermes Agent. Sends the address above small\npreviews without metadata of %s.\nHermes passes them on to the model it uses." },
+    note = "AI: your Hermes Agent. Sends the address above small\npreviews without metadata of %s.\nHermes passes them on to the model it uses.",
+    key = "Hermes key", from = "API_SERVER_KEY on the Hermes server" },
+  { flag = "openai", label = "OpenAI, paid API (internet)",
+    note = "AI: OpenAI, over the internet, billed to your API account.\nSends OpenAI small previews without metadata of\n%s.",
+    key = "OpenAI key", from = "an API key from platform.openai.com" },
+  { flag = "gemini", label = "Google Gemini, API (internet)",
+    note = "AI: Gemini, over the internet.\nSends Google small previews without metadata of\n%s.\n"
+      .. "With a free key, Google may use them to improve its\nproducts and people there may see them.",
+    key = "Gemini key", from = "an API key from aistudio.google.com" },
 }
 local AI_HERMES = 4
 
@@ -76,19 +84,20 @@ local function read_all(path)
   return text
 end
 
-local KEY_FILE = DATA .. "/hermes-key"
+--- The private file with the key for one of the AIS.
+local function key_file(ai) return DATA .. "/" .. AIS[ai].flag .. "-key" end
 
 local function setting(name)
   local value = dt.preferences.read(SCRIPT, name, "string") or ""
   return (value:gsub("^~", (HOME:gsub("%%", "%%%%"))))
 end
 
---- Saves the Hermes key in a file only its owner can read: never in darktable's settings, on a
+--- Saves the key for one of the AIS in a file only its owner can read: never in darktable's settings, on a
 --- command line or in a log.
-function M.save_key(key)
-  local made = dt.control.execute(command_line(setting("program"), "key-file", KEY_FILE))
-  local file = made == 0 and io.open(KEY_FILE, "w")
-  if not file then error("cannot save the key in " .. KEY_FILE, 0) end
+function M.save_key(ai, key)
+  local made = dt.control.execute(command_line(setting("program"), "key-file", key_file(ai)))
+  local file = made == 0 and io.open(key_file(ai), "w")
+  if not file then error("cannot save the key in " .. key_file(ai), 0) end
   file:write(key, "\n")
   file:close()
 end
@@ -141,9 +150,8 @@ function M.arguments(folder, names, out, options, used_styles)
   if options.review then add("--review") end
   if options.look == LOOK_AI or options.review then
     add("--ai", AIS[options.ai].flag)
-    if options.ai == AI_HERMES then
-      add("--ai-url", setting("hermes_url"), "--ai-key-file", KEY_FILE)
-    end
+    if options.ai == AI_HERMES then add("--ai-url", setting("hermes_url")) end
+    if AIS[options.ai].key then add("--ai-key-file", key_file(options.ai)) end
   end
   return args
 end
@@ -179,8 +187,8 @@ local function problem(images, options)
   if not exists(setting("program")) then
     return "dtpilot was not found at " .. setting("program") .. " (preferences, Lua options)"
   end
-  if (options.look == LOOK_AI or options.review) and options.ai == AI_HERMES and not exists(KEY_FILE) then
-    return "type your Hermes key in the dtpilot panel first (API_SERVER_KEY on the Hermes server)"
+  if (options.look == LOOK_AI or options.review) and AIS[options.ai].key and not exists(key_file(options.ai)) then
+    return "type your " .. AIS[options.ai].key .. " in the dtpilot panel first (" .. AIS[options.ai].from .. ")"
   end
   if options.look == LOOK_LIGHT and options.review then
     return "choose the look by scene, or turn the AI review off: with a review the AI picks the look too"
@@ -396,7 +404,7 @@ function M.run(images, options)
           .. " (" .. out .. ".log)"
         if failed:find("key was not accepted", 1, true) then
           -- Ask for it again.
-          os.remove(KEY_FILE)
+          os.remove(key_file(options.ai))
           if M.refresh then M.refresh() end
         end
         break
@@ -500,10 +508,14 @@ local function panel()
     local options = M.options()
     ai.sensitive = options.look == LOOK_AI or options.review
     note.label = M.describe(options)
-    local hermes = ai.sensitive and options.ai == AI_HERMES
-    address.visible, key.visible = hermes, hermes
-    key.placeholder = exists(KEY_FILE) and "key saved; type a new one to replace it"
-      or "key (API_SERVER_KEY on the Hermes server)"
+    local one = AIS[options.ai] or {}
+    address.visible = ai.sensitive and options.ai == AI_HERMES
+    key.visible = ai.sensitive and one.key ~= nil
+    if one.key then
+      key.placeholder = exists(key_file(options.ai)) and "key saved; type a new one to replace it"
+        or "key (" .. one.from .. ")"
+      key.tooltip = "saved in " .. key_file(options.ai) .. ", which only you can read"
+    end
   end
 
   --- Reads the looks folder again; the picked look stays picked if it is still there.
@@ -540,7 +552,7 @@ local function panel()
   ai = dt.new_widget("combobox") {
     label = "AI",
     tooltip = "only used by the options that say so",
-    AIS[1].label, AIS[2].label, AIS[3].label, AIS[4].label,
+    AIS[1].label, AIS[2].label, AIS[3].label, AIS[4].label, AIS[5].label, AIS[6].label,
   }
   ai.selected = 1
   for i, one in ipairs(AIS) do
@@ -548,6 +560,8 @@ local function panel()
   end
   ai.changed_callback = function()
     if AIS[ai.selected] then dt.preferences.write(SCRIPT, "ai", "string", AIS[ai.selected].flag) end
+    -- Never one service's key for another.
+    if key then key.text = "" end
     refresh()
   end
   address = dt.new_widget("entry") {
@@ -558,14 +572,14 @@ local function panel()
   key = dt.new_widget("entry") {
     text = "",
     is_password = true,
-    tooltip = "saved in " .. KEY_FILE .. ", which only you can read",
+    tooltip = "the key for the AI above",
   }
   M.refresh = refresh
   -- What was typed, kept for the run and the next time.
   function M.keep_typed()
     if address.text ~= "" then dt.preferences.write(SCRIPT, "hermes_url", "string", address.text) end
     if key.text ~= "" then
-      M.save_key(key.text)
+      M.save_key(ai.selected, key.text)
       key.text = ""
     end
     refresh()

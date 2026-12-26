@@ -19,7 +19,7 @@
 //! sidecar already there unless asked to replace it, and then backing it up into the folder first.
 //!
 //! Around that, [`JobFiles`], [`make_folder`] and [`new_key_file`] write the few files of a run started from darktable's
-//! panel: its log and the file for the owner's Hermes key. [`Plan`] installs dtpilot and removes it.
+//! panel: its log and the files for the owner's AI keys. [`Plan`] installs dtpilot and removes it.
 //!
 //! [`InputSnapshot`] records the inputs of a run (size, modification time, SHA-256) so the run can prove
 //! at its end that none of them changed.
@@ -44,11 +44,9 @@ use sha2::{Digest, Sha256};
 
 pub use inputs::InputSnapshot;
 pub use install::{InstallPlaces, Plan, program_names};
-pub use job::{JobFiles, KEY_FILE_NAME, make_folder, new_key_file};
+pub use job::{JobFiles, KEY_AIS, key_file_name, make_folder, new_key_file};
 pub use place::{Placement, REPLACED_DIR, sidecar_path_for};
-pub use settings::{
-    PANEL_AIS, SETTINGS, SETUP_FILE_NAME, read_settings, save_hermes_key, save_settings,
-};
+pub use settings::{PANEL_AIS, SETTINGS, SETUP_FILE_NAME, read_settings, save_key, save_settings};
 pub use time::{iso_utc, stamp_utc};
 
 /// Name of the append-only log in the output folder.

@@ -218,6 +218,23 @@ elseif scenario == "hermes" then
   local _, refused = plugin.run({ image("in", "a.ARW") }, plugin.options())
   has(refused, "the key was not accepted")
   has(key.placeholder, "API_SERVER_KEY")
+  -- OpenAI and Gemini: a key each and no address; what was typed for one is not kept for another.
+  key.text, ai.selected = "for hermes", 5
+  ai.changed_callback()
+  assert(key.text == "" and key.visible and not address.visible)
+  has(select(2, plugin.run({ image("in", "a.ARW") }, plugin.options())), "type your OpenAI key")
+  key.text = "for openai"
+  plugin.keep_typed()
+  has(key.placeholder, "key saved")
+  words = table.concat(plugin.arguments("/p", { "a.ARW" }, "/o", plugin.options()), " ")
+  has(words, "--ai openai --ai-key-file")
+  has(words, "/openai-key")
+  assert(not words:find("--ai-url", 1, true) and not words:find("for openai", 1, true))
+  ai.selected = 6
+  ai.changed_callback()
+  has(key.placeholder, "aistudio.google.com")
+  has(plugin.describe(plugin.options()), "With a free key, Google may use them")
+  has(select(2, plugin.run({ image("in", "a.ARW") }, plugin.options())), "type your Gemini key")
 
 elseif scenario == "setup" then
   -- What was chosen in the setup window is taken over at the start, once.

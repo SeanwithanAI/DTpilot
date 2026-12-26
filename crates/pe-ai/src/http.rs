@@ -152,10 +152,19 @@ pub struct OpenAiCompatible {
     /// Also write the answer's schema into the question, for a server that ignores
     /// `response_format` (Hermes Agent).
     pub schema_in_text: bool,
+    /// OpenAI's own models, which think first: `max_tokens` is called `max_completion_tokens` there and
+    /// counts the thinking.
+    pub thinks: bool,
 }
+
+/// Room for thinking on top of the answer, where a service counts both. Only a limit: what is not
+/// used is not billed.
+const THINKING_TOKENS: u32 = 16_000;
 
 impl OpenAiCompatible {
     pub const DEFAULT_URL: &'static str = "https://api.openai.com/v1";
+    /// OpenAI's model "to balance intelligence and cost" (its docs, 2026-12-26).
+    pub const DEFAULT_MODEL: &'static str = "gpt-6.2-sol";
 
     pub fn body(&self, request: &Request) -> Value {
         let mut content = Vec::new();
@@ -176,7 +185,6 @@ impl OpenAiCompatible {
         content.push(json!({"type": "text", "text": text}));
         let mut body = json!({
             "model": self.model,
-            "max_tokens": request.max_tokens,
             "messages": [
                 {"role": "system", "content": request.system},
                 {"role": "user", "content": content}
@@ -186,6 +194,13 @@ impl OpenAiCompatible {
                 "json_schema": {"name": "answer", "strict": true, "schema": request.schema}
             }
         });
+        if self.thinks {
+            body["max_completion_tokens"] = json!(request.max_tokens + THINKING_TOKENS);
+            // A short look at one picture; the levels differ by model, but all have this one.
+            body["reasoning_effort"] = json!("low");
+        } else {
+            body["max_tokens"] = json!(request.max_tokens);
+        }
         if let Some(t) = self.temperature {
             body["temperature"] = json!(t);
         }
@@ -277,6 +292,34 @@ pub struct Gemini {
 
 impl Gemini {
     pub const DEFAULT_URL: &'static str = "https://generativelanguage.googleapis.com";
+    /// Google's fast model for general use (its docs, 2026-12-26).
+    pub const DEFAULT_MODEL: &'static str = "gemini-helium";
+
+    /// Asks for the model's description, which sends no picture: whether the key and the model are right.
+    pub fn check(&self) -> Result<()> {
+        let base = self.base_url.trim_end_matches('/');
+        let answer = client()?
+            .get(format!("{base}/v1beta/models/{}", self.model))
+            .header("x-goog-api-key", &self.api_key)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .map_err(|_| anyhow::anyhow!("no answer from {base}"))?;
+        let status = answer.status().as_u16();
+        // Google answers a wrong key with 400 and this reason.
+        let refused = matches!(status, 401 | 403)
+            || status == 400
+                && answer
+                    .text()
+                    .unwrap_or_default()
+                    .contains("API_KEY_INVALID");
+        ensure!(!refused, "the key was not accepted by {base}");
+        ensure!(status != 404, "{base} has no model {}", self.model);
+        ensure!(
+            (200..300).contains(&status),
+            "{base} answered with error {status}"
+        );
+        Ok(())
+    }
 
     pub fn body(&self, request: &Request) -> Value {
         let mut parts = Vec::new();
@@ -291,7 +334,7 @@ impl Gemini {
             "systemInstruction": {"parts": [{"text": request.system}]},
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {
-                "maxOutputTokens": request.max_tokens,
+                "maxOutputTokens": request.max_tokens + THINKING_TOKENS,
                 "responseMimeType": "application/json",
                 "responseJsonSchema": request.schema
             }
