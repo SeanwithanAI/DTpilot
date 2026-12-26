@@ -70,9 +70,9 @@ fn fine_tune(sidecar: &Path, ev: f32) {
 #[test]
 fn it_learns_from_edits_and_changed_duplicates_and_remembers_photos_that_went_away() {
     let (Some(fuji), Some(street), Some(example)) = (
-        reference_file("test-raws/photo-69.ARW"),
-        reference_file("test-raws/photo-70.ARW"),
-        reference_file("edited-examples/photo-63.ARW"),
+        reference_file("test-raws/photo-20.ARW"),
+        reference_file("test-raws/photo-07.ARW"),
+        reference_file("edited-examples/photo-22.ARW"),
     ) else {
         return;
     };
@@ -196,7 +196,7 @@ fn it_learns_from_edits_and_changed_duplicates_and_remembers_photos_that_went_aw
 /// The owner tidies up while it learns: a photo and its sidecar get another name and folder.
 #[test]
 fn a_photo_moved_while_it_learns_does_not_stop_it() {
-    let Some(example) = reference_file("edited-examples/photo-63.ARW") else {
+    let Some(example) = reference_file("edited-examples/photo-22.ARW") else {
         return;
     };
     let scratch = tempfile::tempdir().unwrap();

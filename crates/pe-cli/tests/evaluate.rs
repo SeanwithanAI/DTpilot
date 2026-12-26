@@ -25,7 +25,7 @@ fn listing(dir: &Path) -> Vec<(String, u64, std::time::SystemTime)> {
 
 #[test]
 fn every_past_edit_is_compared_without_touching_it() {
-    let Some(raw) = reference_file("edited-examples/photo-63.ARW") else {
+    let Some(raw) = reference_file("edited-examples/photo-22.ARW") else {
         return;
     };
     let folder = raw.parent().unwrap();

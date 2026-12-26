@@ -9,7 +9,7 @@ fn close(a: Option<f64>, b: f64) -> bool {
 
 #[test]
 fn sony_a6000_and_a6700_exif_is_read() {
-    let Some(fuji) = reference_file("test-raws/photo-69.ARW") else {
+    let Some(fuji) = reference_file("test-raws/photo-20.ARW") else {
         return;
     };
     let exif = Exif::read(&fuji).unwrap();
@@ -22,7 +22,7 @@ fn sony_a6000_and_a6700_exif_is_read() {
     );
     assert!(exif.ev100().unwrap() > 13.0, "{exif:?}");
 
-    let Some(lobby) = reference_file("test-raws/photo-43.ARW") else {
+    let Some(lobby) = reference_file("test-raws/photo-11.ARW") else {
         return;
     };
     let exif = Exif::read(&lobby).unwrap();
@@ -39,7 +39,7 @@ fn sony_a6000_and_a6700_exif_is_read() {
 
 #[test]
 fn iphone_proraw_exif_is_read_too() {
-    let Some(dng) = reference_file("test-raws/photo-73.DNG") else {
+    let Some(dng) = reference_file("test-raws/photo-17.DNG") else {
         return;
     };
     let exif = Exif::read(&dng).unwrap();
@@ -52,7 +52,7 @@ fn iphone_proraw_exif_is_read_too() {
 fn every_raw_reads_as_exiv2_reads_it() {
     let folder = match std::env::var_os("DTPILOT_EXIF_DIR") {
         Some(dir) => dir.into(),
-        None => match reference_file("test-raws/photo-69.ARW") {
+        None => match reference_file("test-raws/photo-20.ARW") {
             Some(raw) => raw.parent().unwrap().to_path_buf(),
             None => return,
         },

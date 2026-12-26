@@ -579,7 +579,7 @@ mod tests {
 
     #[test]
     fn the_style_carries_the_settings_on_the_import_agx() {
-        let Some(path) = pe_testkit::reference_file("edited-examples/photo-66.ARW.xmp") else {
+        let Some(path) = pe_testkit::reference_file("edited-examples/photo-23.ARW.xmp") else {
             return;
         };
         let sidecar = pe_darktable::Sidecar::load(&path).unwrap();

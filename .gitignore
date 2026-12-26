@@ -41,3 +41,11 @@ reference/**/*.[aA][rR][wW]
 /results/
 /output/
 /packaging/out/
+
+# Private, on the author's computer only: photos, edits, styles, notes. `cargo xtask check-public` guards this.
+/reference
+/docs/decisions
+/docs/archive
+/CLAUDE.md
+/ROADMAP.md
+/ARCHITECTURE.md

@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn only_what_the_owner_changed_is_kept() {
-        let Some(path) = pe_testkit::reference_file("edited-examples/photo-45.ARW.xmp") else {
+        let Some(path) = pe_testkit::reference_file("edited-examples/photo-24.ARW.xmp") else {
             return;
         };
         let whole = PastEdit::load(&path).unwrap();

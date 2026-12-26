@@ -9,7 +9,7 @@ use pe_testkit::reference_file;
 
 #[test]
 fn neutral_is_darktables_look_and_the_knobs_move_it() {
-    let Some(raw) = reference_file("test-raws/photo-69.ARW") else {
+    let Some(raw) = reference_file("test-raws/photo-20.ARW") else {
         return;
     };
     let dir = tempfile::tempdir().unwrap();

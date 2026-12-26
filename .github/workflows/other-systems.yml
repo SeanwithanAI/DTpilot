@@ -1,5 +1,5 @@
 # Builds dtpilot and runs the tests that need no photos on Windows and macOS. The full checks,
-# with the photos, are the author's full checks on the owner's computer.
+# with the photos, are `cargo xtask ci` on the owner's computer.
 # It runs only when started by hand or when the pushed commit's
 # message says [other-systems].
 name: Windows and macOS

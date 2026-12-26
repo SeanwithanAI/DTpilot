@@ -1,0 +1,16 @@
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+pe-darktable.workspace = true
+pe-metrics.workspace = true
+pe-testkit.workspace = true
+anyhow.workspace = true
+clap.workspace = true

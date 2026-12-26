@@ -28,8 +28,8 @@ const TASTE: &str = r#"{"photos": 1, "edited": 1, "exposure": null, "modules": [
 #[test]
 fn versions_come_with_a_used_style_and_a_look_and_a_picked_one_is_known_to_relearn() {
     let (Some(raw), Some(look), Some(style)) = (
-        reference_file("test-raws/photo-69.ARW"),
-        reference_file("look-references/photo-64.jpg"),
+        reference_file("test-raws/photo-20.ARW"),
+        reference_file("look-references/photo-01.jpg"),
         reference_file("darktable-styles/Cloudy outdoor warmify.dtstyle"),
     ) else {
         return;

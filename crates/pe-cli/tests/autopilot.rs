@@ -42,8 +42,8 @@ fn fingerprints(dir: &Path) -> Vec<(String, Vec<u8>, std::time::SystemTime)> {
 #[test]
 fn a_sidecar_is_written_in_the_mirrored_place_and_inputs_stay_as_they_were() {
     let (Some(raw), Some(dng)) = (
-        reference_file("test-raws/photo-69.ARW"),
-        reference_file("test-raws/photo-73.DNG"),
+        reference_file("test-raws/photo-20.ARW"),
+        reference_file("test-raws/photo-17.DNG"),
     ) else {
         return;
     };
@@ -51,10 +51,10 @@ fn a_sidecar_is_written_in_the_mirrored_place_and_inputs_stay_as_they_were() {
     let input = scratch.path().join("in");
     let sub = input.join("trip/mountain");
     std::fs::create_dir_all(&sub).unwrap();
-    std::fs::copy(&raw, sub.join("photo-69.ARW")).unwrap();
-    std::fs::copy(&dng, input.join("photo-73.DNG")).unwrap();
+    std::fs::copy(&raw, sub.join("photo-20.ARW")).unwrap();
+    std::fs::copy(&dng, input.join("photo-17.DNG")).unwrap();
     // An existing edit next to the RAW: it must be flagged and left alone.
-    std::fs::write(sub.join("photo-69.ARW.xmp"), "<x:xmpmeta/>").unwrap();
+    std::fs::write(sub.join("photo-20.ARW.xmp"), "<x:xmpmeta/>").unwrap();
     let styles = scratch.path().join("styles");
     std::fs::create_dir(&styles).unwrap();
     let before = fingerprints(&input);
@@ -71,10 +71,10 @@ fn a_sidecar_is_written_in_the_mirrored_place_and_inputs_stay_as_they_were() {
     let report = text(&run);
     assert!(run.status.success(), "{report}");
     assert!(report.contains("no --taste given"), "{report}");
-    assert!(report.contains("skip  photo-73.DNG"), "{report}");
+    assert!(report.contains("skip  photo-17.DNG"), "{report}");
     assert!(report.contains("1 sidecars written"), "{report}");
 
-    let sidecar = out.join("trip/mountain/photo-69.ARW.xmp");
+    let sidecar = out.join("trip/mountain/photo-20.ARW.xmp");
     let xmp = std::fs::read_to_string(&sidecar).unwrap();
     let parsed = pe_darktable::Sidecar::parse(&xmp).unwrap();
     // Last comes the color harmony: darktable's auto rule and hue, gently.
@@ -99,7 +99,7 @@ fn a_sidecar_is_written_in_the_mirrored_place_and_inputs_stay_as_they_were() {
     assert_eq!(list.len(), 2);
     let fuji = list
         .iter()
-        .find(|d| d["raw"] == "trip/mountain/photo-69.ARW")
+        .find(|d| d["raw"] == "trip/mountain/photo-20.ARW")
         .unwrap();
     assert_eq!(fuji["sha256"].as_str().unwrap().len(), 64);
     assert_eq!(fuji["harmony"]["pull_strength"], 0.2);
@@ -112,16 +112,14 @@ fn a_sidecar_is_written_in_the_mirrored_place_and_inputs_stay_as_they_were() {
     );
     let log = std::fs::read_to_string(out.join("dtpilot-log.jsonl")).unwrap();
     assert!(
-        log.contains("\"path\":\"trip/mountain/photo-69.ARW.xmp\""),
+        log.contains("\"path\":\"trip/mountain/photo-20.ARW.xmp\""),
         "{log}"
     );
 
     // Previews: rendered by darktable-cli, JPEG, logged; none for the skipped DNG.
     let previews = &fuji["previews"];
-    assert_eq!(
-        previews["before"],
-        "previews/trip/mountain/Mt_Fuji-Top-1-5-26_ARW-before.jpg"
-    );
+    let preview = "previews/trip/mountain/photo-20_ARW";
+    assert_eq!(previews["before"], format!("{preview}-before.jpg"));
     for which in ["before", "after"] {
         let relative = previews[which].as_str().unwrap();
         let bytes = std::fs::read(out.join(relative)).unwrap();
@@ -131,16 +129,16 @@ fn a_sidecar_is_written_in_the_mirrored_place_and_inputs_stay_as_they_were() {
             "{relative} not in the log: {log}"
         );
     }
-    let dng = list.iter().find(|d| d["raw"] == "photo-73.DNG").unwrap();
+    let dng = list.iter().find(|d| d["raw"] == "photo-17.DNG").unwrap();
     assert!(dng["previews"].is_null());
 
     // The report: written, logged, every photo listed, previews linked relatively.
     let html = std::fs::read_to_string(out.join("report.html")).unwrap();
     assert!(log.contains("\"path\":\"report.html\""), "{log}");
     assert!(report.contains("report.html"), "{report}");
-    assert!(html.contains("trip/mountain/photo-69.ARW"));
-    assert!(html.contains("<li>photo-73.DNG: skipped:"), "{html}");
-    assert!(html.contains("src=\"previews/trip/mountain/Mt_Fuji-Top-1-5-26_ARW-after.jpg\""));
+    assert!(html.contains("trip/mountain/photo-20.ARW"));
+    assert!(html.contains("<li>photo-17.DNG: skipped:"), "{html}");
+    assert!(html.contains(&format!("src=\"{preview}-after.jpg\"")));
     assert!(html.contains("already has a sidecar"));
     assert!(html.contains("darktable reads sidecars only on"));
     assert!(!html.contains("http://") && !html.contains("https://"));
@@ -186,8 +184,8 @@ fn a_sidecar_is_written_in_the_mirrored_place_and_inputs_stay_as_they_were() {
 #[test]
 fn look_matching_moves_the_photo_toward_the_reference() {
     let (Some(raw), Some(reference)) = (
-        reference_file("test-raws/photo-51.ARW"),
-        reference_file("look-references/photo-45.jpg"),
+        reference_file("test-raws/photo-12.ARW"),
+        reference_file("look-references/photo-25.jpg"),
     ) else {
         return;
     };
@@ -262,10 +260,10 @@ fn look_matching_moves_the_photo_toward_the_reference() {
 #[test]
 fn each_photo_gets_the_look_of_its_scene_or_none() {
     let (Some(night), Some(train), Some(street), Some(fuji)) = (
-        reference_file("test-raws/photo-51.ARW"),
-        reference_file("test-raws/photo-67.ARW"),
-        reference_file("look-references/photo-45.jpg"),
-        reference_file("look-references/photo-64.jpg"),
+        reference_file("test-raws/photo-12.ARW"),
+        reference_file("test-raws/photo-28.ARW"),
+        reference_file("look-references/photo-25.jpg"),
+        reference_file("look-references/photo-01.jpg"),
     ) else {
         return;
     };
@@ -340,8 +338,8 @@ fn each_photo_gets_the_look_of_its_scene_or_none() {
 #[test]
 fn the_closest_look_dims_lights_and_moves_the_blues_and_changes_no_input() {
     let (Some(raw), Some(reference)) = (
-        reference_file("test-raws/photo-45.ARW"),
-        reference_file("look-references/photo-45.jpg"),
+        reference_file("test-raws/photo-24.ARW"),
+        reference_file("look-references/photo-25.jpg"),
     ) else {
         return;
     };

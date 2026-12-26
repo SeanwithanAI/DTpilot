@@ -18,10 +18,10 @@ fn load(name: &str) -> Option<pe_analyze::Measurements> {
 #[test]
 fn landscapes_streets_and_interiors_measure_differently() {
     let (Some(fuji), Some(field), Some(lobby), Some(night)) = (
-        load("photo-69"),
-        load("photo-40"),
-        load("photo-43"),
-        load("photo-62"),
+        load("photo-20"),
+        load("photo-29"),
+        load("photo-11"),
+        load("photo-03"),
     ) else {
         return;
     };

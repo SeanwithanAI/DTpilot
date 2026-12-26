@@ -549,8 +549,8 @@ mod reference_tests {
         };
         // The owner's export of a photo and darktable's render of the same edit.
         let (Some(export), Some(render)) = (
-            load("look-references/photo-45.jpg"),
-            load("edited-examples/photo-45_current.jpg"),
+            load("look-references/photo-25.jpg"),
+            load("edited-examples/photo-24_current.jpg"),
         ) else {
             return;
         };
@@ -561,10 +561,10 @@ mod reference_tests {
         assert!(d.tone_and_color() < 2.5, "{d:?}");
         assert!(d.highlights > 10.0, "{d:?}");
         for other in [
-            "look-references/photo-64.jpg",
-            "look-references/photo-49.jpg",
-            "look-references/photo-46.jpg",
-            "look-references/photo-48.jpg",
+            "look-references/photo-01.jpg",
+            "look-references/photo-13.jpg",
+            "look-references/photo-31.jpg",
+            "look-references/photo-10.jpg",
         ] {
             let Some(look) = load(other) else { return };
             let d = render.distance(&look).total;

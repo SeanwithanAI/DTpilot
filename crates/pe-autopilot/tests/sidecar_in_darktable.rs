@@ -13,7 +13,7 @@ use pe_testkit::reference_file;
 
 fn decision(slider: f64, style: Option<&str>) -> Decision {
     Decision {
-        file_name: "photo-69.ARW".into(),
+        file_name: "photo-20.ARW".into(),
         camera: "SONY ILCE-6000".into(),
         exposure: Some(ExposureDecision {
             applied: slider + 0.3,
@@ -58,7 +58,7 @@ fn percentiles(image: &LinearImage) -> [f64; 3] {
 #[test]
 fn exposure_style_and_tags_reach_darktable() {
     let (Some(raw), Some(cloudy), Some(cool)) = (
-        reference_file("test-raws/photo-69.ARW"),
+        reference_file("test-raws/photo-20.ARW"),
         reference_file("darktable-styles/Cloudy outdoor warmify.dtstyle"),
         reference_file("darktable-styles/By Me _ Landscape Cool Colors.dtstyle"),
     ) else {
@@ -205,9 +205,9 @@ fn colorfulness(image: &LinearImage) -> f64 {
 #[test]
 fn usual_modules_reach_darktable() {
     let names = [
-        "photo-58", "photo-65", "photo-63", "photo-66", "photo-45", "photo-54",
+        "photo-05", "photo-21", "photo-22", "photo-23", "photo-24", "photo-30",
     ];
-    let Some(raw) = reference_file("test-raws/photo-69.ARW") else {
+    let Some(raw) = reference_file("test-raws/photo-20.ARW") else {
         return;
     };
     let mut entries = Vec::new();
@@ -295,7 +295,7 @@ fn blue_over_red(image: &LinearImage) -> f64 {
 
 #[test]
 fn the_white_balance_shift_reaches_darktable() {
-    let Some(raw) = reference_file("test-raws/photo-69.ARW") else {
+    let Some(raw) = reference_file("test-raws/photo-20.ARW") else {
         return;
     };
     let dir = tempfile::tempdir().unwrap();

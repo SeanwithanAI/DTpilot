@@ -305,7 +305,7 @@ mod tests {
     use super::*;
 
     fn base() -> Option<LookBase> {
-        let path = pe_testkit::reference_file("edited-examples/photo-66.ARW.xmp")?;
+        let path = pe_testkit::reference_file("edited-examples/photo-23.ARW.xmp")?;
         let sidecar = pe_darktable::Sidecar::load(&path).unwrap();
         Some(LookBase::of(&sidecar.modules()).unwrap())
     }

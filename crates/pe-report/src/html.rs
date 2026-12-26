@@ -696,7 +696,7 @@ mod tests {
         let outcomes = [
             outcome("trip/Peak & <sky>.ARW", 0.95, false),
             outcome("night/Street.ARW", 0.3, false),
-            outcome("photo-73.DNG", 0.0, true),
+            outcome("photo-17.DNG", 0.0, true),
         ];
         let h = page(&outcomes);
         assert!(h.starts_with("<!DOCTYPE html>"));
@@ -711,7 +711,7 @@ mod tests {
         assert!(h.contains("previews/trip/Peak%20%26%20%3Csky%3E_ARW-after.jpg"));
         // Look at by hand links to the photo; skipped files are listed with their reason.
         assert!(h.contains("<a href=\"#photo-1\">night/Street.ARW</a>: confidence 30 %"));
-        assert!(h.contains("<li>photo-73.DNG: skipped: Apple ProRAW</li>"));
+        assert!(h.contains("<li>photo-17.DNG: skipped: Apple ProRAW</li>"));
         assert!(
             !h.contains("id=\"photo-2\""),
             "no section for a skipped photo"

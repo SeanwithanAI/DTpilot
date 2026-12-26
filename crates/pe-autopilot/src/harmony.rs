@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn the_harmony_is_added_once_and_left_out_of_its_own_measurement() {
-        let Some(path) = pe_testkit::reference_file("edited-examples/photo-65.ARW.xmp") else {
+        let Some(path) = pe_testkit::reference_file("edited-examples/photo-21.ARW.xmp") else {
             return;
         };
         let text = std::fs::read_to_string(path).unwrap();

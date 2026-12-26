@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn the_same_sidecar_has_no_changes_and_a_new_entry_is_found() {
-        let Some(text) = example("photo-66") else {
+        let Some(text) = example("photo-23") else {
             return;
         };
         assert!(changes(&text, &text).unwrap().is_empty());

@@ -672,11 +672,11 @@ mod tests {
     #[test]
     fn only_the_owners_matte_references_count_as_faded() {
         for (name, expected) in [
-            ("photo-45.jpg", false),
-            ("photo-46.jpg", false),
-            ("photo-49.jpg", false),
-            ("photo-48.jpg", true),
-            ("photo-64.jpg", true),
+            ("photo-25.jpg", false),
+            ("photo-31.jpg", false),
+            ("photo-13.jpg", false),
+            ("photo-10.jpg", true),
+            ("photo-01.jpg", true),
         ] {
             let Some(path) = pe_testkit::reference_file(&format!("look-references/{name}")) else {
                 return;

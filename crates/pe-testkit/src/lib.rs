@@ -1,9 +1,11 @@
-//! Helpers for tests that use the images under `reference/`.
+//! Helpers for tests that use the author's photos, edits and styles under `reference/`.
 //!
-//! Those images are not in git, so a test must cope with them being absent. The rule: a missing
-//! file is a loud skip by default, and a hard failure when `PE_REQUIRE_REFERENCE=1` is set.
-//! the author's full checks sets that variable after verifying `reference/MANIFEST.sha256`, so a green CI
-//! run always used the real images.
+//! That folder is private and not in git, so a test must cope with its absence. The rule: what is missing
+//! is a loud skip by default, and a hard failure when `PE_REQUIRE_REFERENCE=1` is set.
+//! `cargo xtask ci` sets that variable when the folder is there, after verifying
+//! `reference/MANIFEST.sha256`, so a green run on the author's computer always used the real files.
+//!
+//! Tests call the photos `photo-01` and so on; `reference/photo-names.txt` has their real names.
 
 use std::path::PathBuf;
 
@@ -15,12 +17,40 @@ pub fn reference_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../reference")
 }
 
+fn with_real_names(text: &str, names: &str) -> String {
+    names
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .fold(text.to_owned(), |text, (alias, name)| {
+            text.replace(alias, name)
+        })
+}
+
+/// This text with the real names of the photos in place of `photo-01` and so on.
+pub fn real_names(text: &str) -> String {
+    let names = std::fs::read_to_string(reference_root().join("photo-names.txt"));
+    with_real_names(text, &names.unwrap_or_default())
+}
+
+/// Path of a file under `reference/`, whether it is there or not.
+pub fn reference_path(relative: &str) -> PathBuf {
+    reference_root().join(real_names(relative))
+}
+
+/// Whether the `reference/` folder is there; prints a skip notice if not.
+///
+/// # Panics
+/// Panics if it is missing and `PE_REQUIRE_REFERENCE=1`.
+pub fn reference_present() -> bool {
+    reference_file("MANIFEST.sha256").is_some()
+}
+
 /// Path of a file under `reference/`, or `None` after printing a skip notice if it is missing.
 ///
 /// # Panics
 /// Panics if the file is missing and `PE_REQUIRE_REFERENCE=1`.
 pub fn reference_file(relative: &str) -> Option<PathBuf> {
-    let path = reference_root().join(relative);
+    let path = reference_path(relative);
     if path.is_file() {
         return Some(path);
     }
@@ -36,9 +66,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reference_root_points_at_the_repository_folder() {
-        // The public copy of the program has no reference folder.
-        assert!(reference_root().ends_with("../../reference"));
-        assert!(reference_root().join("../Cargo.toml").is_file() || !reference_root().exists());
+    fn photos_are_found_by_their_real_names() {
+        let names = "photo-01=A street\nphoto-02=A tree\n";
+        assert_eq!(
+            with_real_names("raws/photo-02.ARW", names),
+            "raws/A tree.ARW"
+        );
+        assert_eq!(
+            with_real_names("raws/photo-02.ARW", ""),
+            "raws/photo-02.ARW"
+        );
     }
 }

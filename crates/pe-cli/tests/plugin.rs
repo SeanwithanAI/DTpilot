@@ -145,7 +145,7 @@ fn cancelling_stops_dtpilot_and_what_it_started() {
 
 #[test]
 fn the_real_dtpilot_accepts_the_plugins_command() {
-    let Some(raw) = reference_file("test-raws/photo-69.ARW") else {
+    let Some(raw) = reference_file("test-raws/photo-20.ARW") else {
         return;
     };
     let (dir, _) = scratch();

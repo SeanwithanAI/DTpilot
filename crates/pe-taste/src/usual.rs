@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn one_entry_comes_back_byte_for_byte_and_overrides_land() {
-        let Some(path) = pe_testkit::reference_file("edited-examples/photo-65.ARW.xmp") else {
+        let Some(path) = pe_testkit::reference_file("edited-examples/photo-21.ARW.xmp") else {
             return;
         };
         let edit = crate::PastEdit::load(&path).unwrap();

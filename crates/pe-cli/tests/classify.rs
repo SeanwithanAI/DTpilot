@@ -8,9 +8,9 @@ use pe_testkit::reference_file;
 #[test]
 fn the_ai_is_measured_against_the_rules_without_touching_the_photos() {
     let (Some(night), Some(day), Some(dng)) = (
-        reference_file("test-raws/photo-51.ARW"),
-        reference_file("test-raws/photo-69.ARW"),
-        reference_file("test-raws/photo-73.DNG"),
+        reference_file("test-raws/photo-12.ARW"),
+        reference_file("test-raws/photo-20.ARW"),
+        reference_file("test-raws/photo-17.DNG"),
     ) else {
         return;
     };

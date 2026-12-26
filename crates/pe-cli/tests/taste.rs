@@ -25,8 +25,8 @@ fn listing(dir: &Path) -> Vec<(String, u64, std::time::SystemTime)> {
 
 #[test]
 fn taste_is_learned_from_the_edited_examples_without_touching_them() {
-    // Needs the RAWs (ignored by git); skips loudly without them, fails under the author's full checks.
-    let Some(raw) = reference_file("edited-examples/photo-63.ARW") else {
+    // Needs the RAWs (ignored by git); skips loudly without them, fails under `cargo xtask ci`.
+    let Some(raw) = reference_file("edited-examples/photo-22.ARW") else {
         return;
     };
     let folder = raw.parent().unwrap();
@@ -94,7 +94,7 @@ fn taste_is_learned_from_the_edited_examples_without_touching_them() {
 
 #[test]
 fn taste_refuses_an_output_folder_inside_the_photos() {
-    let Some(raw) = reference_file("edited-examples/photo-63.ARW") else {
+    let Some(raw) = reference_file("edited-examples/photo-22.ARW") else {
         return;
     };
     let folder = raw.parent().unwrap();

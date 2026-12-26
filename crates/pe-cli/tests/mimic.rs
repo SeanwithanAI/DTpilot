@@ -8,8 +8,8 @@ use pe_testkit::reference_file;
 #[test]
 fn a_style_is_fitted_written_and_its_score_reproduced() {
     let (Some(reference), Some(raw)) = (
-        reference_file("look-references/photo-49.jpg"),
-        reference_file("test-raws/photo-70.ARW"),
+        reference_file("look-references/photo-13.jpg"),
+        reference_file("test-raws/photo-07.ARW"),
     ) else {
         return;
     };

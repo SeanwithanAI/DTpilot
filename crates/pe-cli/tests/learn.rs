@@ -71,9 +71,9 @@ fn fine_tune(sidecar: &Path, ev: f32) {
 #[test]
 fn only_the_photos_the_owner_changed_are_learned_from() {
     let (Some(fuji), Some(dsc), Some(example)) = (
-        reference_file("test-raws/photo-69.ARW"),
-        reference_file("test-raws/photo-70.ARW"),
-        reference_file("edited-examples/photo-63.ARW"),
+        reference_file("test-raws/photo-20.ARW"),
+        reference_file("test-raws/photo-07.ARW"),
+        reference_file("edited-examples/photo-22.ARW"),
     ) else {
         return;
     };

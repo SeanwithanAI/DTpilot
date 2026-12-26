@@ -9,8 +9,8 @@ use pe_testkit::reference_file;
 #[test]
 fn a_raw_is_measured_once_and_then_read_from_the_cache() {
     let (Some(raw), Some(dng)) = (
-        reference_file("test-raws/photo-69.ARW"),
-        reference_file("test-raws/photo-73.DNG"),
+        reference_file("test-raws/photo-20.ARW"),
+        reference_file("test-raws/photo-17.DNG"),
     ) else {
         return;
     };

@@ -50,7 +50,7 @@ fn raw_state(path: &Path) -> (Vec<u8>, std::time::SystemTime) {
 
 #[test]
 fn apply_places_sidecars_only_when_confirmed_and_keeps_the_owners_own() {
-    let Some(raw) = reference_file("test-raws/photo-69.ARW") else {
+    let Some(raw) = reference_file("test-raws/photo-20.ARW") else {
         return;
     };
     let scratch = tempfile::tempdir().unwrap();

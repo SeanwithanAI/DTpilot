@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn the_owners_import_entry_is_shifted_and_x_y_follow() {
-        let Some(path) = pe_testkit::reference_file("edited-examples/photo-66.ARW.xmp") else {
+        let Some(path) = pe_testkit::reference_file("edited-examples/photo-23.ARW.xmp") else {
             return;
         };
         let text = std::fs::read_to_string(path).unwrap();
@@ -182,7 +182,7 @@ mod tests {
         assert!((t - t0).abs() < 0.01);
         assert_eq!(same.operation, "channelmixerrgb");
         // A custom illuminant keeps its tint (its offset from the locus).
-        let Some(path) = pe_testkit::reference_file("edited-examples/photo-45.ARW.xmp") else {
+        let Some(path) = pe_testkit::reference_file("edited-examples/photo-24.ARW.xmp") else {
             return;
         };
         let text = std::fs::read_to_string(path).unwrap();

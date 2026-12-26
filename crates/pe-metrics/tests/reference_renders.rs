@@ -3,8 +3,8 @@
 use pe_metrics::{Fingerprint, LinearImage, compare};
 use pe_testkit::reference_file;
 
-const BASELINE: &str = "style-renders/photo-61.jpg";
-const STYLED: &str = "style-renders/photo-60.jpg";
+const BASELINE: &str = "style-renders/photo-20_baseline.jpg";
+const STYLED: &str = "style-renders/photo-20_Chrome-It.jpg";
 
 #[test]
 fn a_style_render_differs_measurably_from_its_baseline() {
