@@ -35,6 +35,7 @@ mod apply;
 mod autopilot;
 mod classify;
 mod evaluate;
+mod feeling;
 mod harmony;
 mod install;
 mod job;
@@ -296,6 +297,24 @@ enum Command {
         /// Renders each look's search may spend (default: 120).
         #[arg(long, requires = "looks")]
         look_renders: Option<usize>,
+        /// Instead of styles and looks: three strengths (subtle, medium, strong) of this feeling, such as
+        /// --feeling="moody and nostalgic". The AI gets this text, measurements and small previews
+        /// without metadata, never the RAW, its name or its place.
+        #[arg(long, requires = "ai", conflicts_with = "looks", value_name = "TEXT")]
+        feeling: Option<String>,
+        /// Who chooses the settings for the feeling: ollama (this computer), claude-code, claude, hermes,
+        /// openai, gemini, or mock:FILE.
+        #[arg(long, requires = "feeling")]
+        ai: Option<String>,
+        /// The model, if not the AI's default.
+        #[arg(long, requires = "ai")]
+        ai_model: Option<String>,
+        /// The service's address, if not the default.
+        #[arg(long, requires = "ai")]
+        ai_url: Option<String>,
+        /// A file with the API key of `hermes`, `openai` or `gemini`, so it is not on the command line.
+        #[arg(long, requires = "ai")]
+        ai_key_file: Option<PathBuf>,
     },
     /// Make a darktable style that gives your RAWs the look of REFERENCE (another photo's finished
     /// look): darktable renders each candidate, and the closest look statistics win. Reads only;
@@ -519,7 +538,23 @@ fn run(cli: Cli) -> Result<()> {
             looks,
             beside_darktable,
             look_renders,
+            feeling,
+            ai,
+            ai_model,
+            ai_url,
+            ai_key_file,
         } => {
+            // Both or neither: clap sees to it. A bad key or address shows before any work.
+            let ai = ai
+                .map(|ai| {
+                    ai::provider(
+                        &ai,
+                        ai_model.as_deref(),
+                        ai_url.as_deref(),
+                        ai_key_file.as_deref(),
+                    )
+                })
+                .transpose()?;
             if styles.is_empty() {
                 styles.extend(pe_core::places::darktable_styles_dir());
             }
@@ -531,6 +566,7 @@ fn run(cli: Cli) -> Result<()> {
                 looks: looks.as_deref(),
                 beside_darktable,
                 look_renders,
+                feeling: feeling.as_deref().zip(ai.as_deref()),
             })
         }
         Command::Mimic {

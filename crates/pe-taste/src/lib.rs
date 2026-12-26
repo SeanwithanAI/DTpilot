@@ -17,7 +17,7 @@ pub mod whitebalance;
 
 pub use agx::AgxRange;
 pub use nearest::NearPhoto;
-pub use past::{DTPILOT_TAG, PastEdit};
+pub use past::{DTPILOT_TAG, LOOK_TAG, PastEdit};
 pub use taste::{
     AgxEnd, AgxTaste, ExposureTaste, Features, MIDDLE_GREY, PhotoRecord, Sample, StyleTaste, Taste,
 };

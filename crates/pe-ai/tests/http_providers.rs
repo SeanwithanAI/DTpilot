@@ -109,6 +109,7 @@ fn request() -> Request {
         schema: json!({"type": "object", "properties": {"ok": {"type": "boolean"}},
                        "required": ["ok"], "additionalProperties": false}),
         max_tokens: 2000,
+        quick: false,
     }
 }
 
@@ -193,6 +194,13 @@ fn an_openai_compatible_server_gets_a_data_url_and_needs_no_key() {
     };
     let body = plain.body(&request);
     assert!(body.get("temperature").is_none());
+    // Told not to think first only when the question asks for it.
+    let quick = Request {
+        quick: true,
+        ..request.clone()
+    };
+    assert!(body.get("reasoning_effort").is_none());
+    assert_eq!(plain.body(&quick)["reasoning_effort"], "none");
     let question = |body: &Value| body["messages"][1]["content"][2]["text"].to_string();
     assert!(!question(&body).contains("JSON Schema"));
     // Hermes Agent ignores response_format, so the schema is in the question too.
@@ -201,6 +209,7 @@ fn an_openai_compatible_server_gets_a_data_url_and_needs_no_key() {
         ..plain
     };
     assert!(question(&hermes.body(&request)).contains("JSON Schema"));
+    assert!(hermes.body(&quick).get("reasoning_effort").is_none());
     // OpenAI's own models refuse `max_tokens`, and their thinking counts too.
     let openai = OpenAiCompatible {
         thinks: true,
@@ -211,6 +220,7 @@ fn an_openai_compatible_server_gets_a_data_url_and_needs_no_key() {
     assert!(body.get("max_tokens").is_none());
     assert!(body["max_completion_tokens"].as_u64().unwrap() > u64::from(request.max_tokens));
     assert_eq!(body["reasoning_effort"], "low");
+    assert_eq!(openai.body(&quick)["reasoning_effort"], "low");
 }
 
 #[test]

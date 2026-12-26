@@ -107,6 +107,7 @@ pub fn request(before: Preview, after: Preview) -> Request {
             "additionalProperties": false
         }),
         max_tokens: 4096,
+        quick: false,
     }
 }
 

@@ -558,6 +558,7 @@ mod tests {
                 import_agx: None,
                 usual_entries: vec![],
                 by_dtpilot: false,
+                look: false,
                 partial: false,
             },
             analysis: Analysis {

@@ -50,6 +50,8 @@ pub struct Exposure {
 /// Tag added to every sidecar dtpilot writes, so its photos can be found in darktable and are not
 /// mistaken for the owner's own edits.
 pub const DTPILOT_TAG: &str = "dtpilot|autopilot";
+/// The tag of a result of dtpilot with a look, or made for a feeling.
+pub const LOOK_TAG: &str = "dtpilot|look";
 
 /// The white balance chosen in color calibration (the scene-referred way).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -85,6 +87,9 @@ pub struct PastEdit {
     /// only if they changed it afterwards, which only `dtpilot learn` can tell.
     #[serde(default)]
     pub by_dtpilot: bool,
+    /// Whether that result had a look or a feeling ([`LOOK_TAG`]), which is not the owner's usual edit.
+    #[serde(default)]
+    pub look: bool,
     /// Only what the owner changed on dtpilot's edit ([`PastEdit::keep_changed`]): the rest is not
     /// their choice.
     #[serde(default)]
@@ -172,6 +177,7 @@ impl PastEdit {
             .transpose()?;
         let tags = tags(document);
         let by_dtpilot = tags.iter().any(|t| t == DTPILOT_TAG);
+        let look = tags.iter().any(|t| t == LOOK_TAG);
         let styles = tags
             .into_iter()
             .filter_map(|t| t.strip_prefix("darktable|style|").map(str::to_owned))
@@ -181,6 +187,7 @@ impl PastEdit {
             styles,
             edited: graded(&modules),
             by_dtpilot,
+            look,
             partial: false,
             modules,
             exposure,

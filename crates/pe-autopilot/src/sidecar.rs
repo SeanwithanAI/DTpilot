@@ -27,7 +27,7 @@ pub const CAMERA_MODULES: [&str; 13] = [
     "hotpixels",
 ];
 
-pub use pe_taste::past::DTPILOT_TAG;
+pub use pe_taste::past::{DTPILOT_TAG, LOOK_TAG};
 
 const NAMESPACES: [(&str, &str); 2] = [
     ("dc", "http://purl.org/dc/elements/1.1/"),
@@ -240,7 +240,7 @@ pub fn append_look(sidecar: &str, entries: &[HistoryItem]) -> Result<String> {
     append_history(&mut document, entries)?;
     add_tags(
         &mut document,
-        &["darktable|changed".to_owned(), "dtpilot|look".to_owned()],
+        &["darktable|changed".to_owned(), LOOK_TAG.to_owned()],
     );
     Ok(document.to_xml())
 }

@@ -82,7 +82,26 @@ Select one photo and press **suggest versions**. A window opens and fills up:
 - your usual edit matched to up to three of your look pictures, a few minutes each.
 
 Click a picture to see it large, tick the ones you want and press **make duplicates**. You can do that before all are
-ready. It runs on your computer, without AI.
+ready. This runs on your computer, without AI.
+
+### Versions for a feeling
+
+Type a feeling into the box in the panel, such as `moody and nostalgic`, in your own words and language, and press
+**versions for this feeling**. The same window shows your usual edit and three versions of it: **subtle**, **medium** and
+**strong**, each with a sentence that says what it does. Tick the ones you want, as above. It takes one to two minutes.
+
+![A feeling typed in the panel](docs/images/panel-feeling.png)
+
+This needs an AI, so pick one in the panel first ([the choices](#ai-if-you-want-it)). The AI chooses brightness, contrast,
+blacks, color strength, warmth and tints within fixed limits, sees the result from darktable, and may correct it twice.
+Then dtpilot checks each version itself. One that is too dark, too bright or looks like its neighbor is left out, and so
+is one whose settings the AI got wrong; the window says why.
+
+It changes the whole picture: there are no masks for faces or skies. On the command line:
+
+```sh
+dtpilot suggest PHOTO.ARW --out FOLDER --feeling="moody and nostalgic" --ai ollama
+```
 
 ## Learning your style
 
@@ -90,7 +109,7 @@ ready. It runs on your computer, without AI.
 
 - photos you edited yourself in darktable, with or without dtpilot, duplicates included;
 - the settings you changed on dtpilot's results. Results you left alone teach nothing, and neither do results
-  made with a look.
+  made with a look or for a feeling.
 
 The new style is used only if it comes closer to your real edits; otherwise the old one stays. **go back to the
 earlier style** undoes the last change, and **open the last report** shows what was learned.
@@ -126,9 +145,10 @@ look uses no AI.
 
 ## AI, if you want it
 
-AI is used only by **by scene** and **review in the report**. The review names the worst problem of each result
-and changes nothing. The panel always says what is sent and where; photos go out only as small previews without
-metadata.
+AI is off until you pick one. It is used only by **by scene**, **review in the report** and **versions for this
+feeling**. The review names the worst problem of each result and changes nothing. The panel always says what is sent and
+where. Photos go out only as small previews without metadata; for a feeling, the text you typed and the measured
+brightness and color go with them.
 
 | Choice | Where it runs | What you need |
 |---|---|---|

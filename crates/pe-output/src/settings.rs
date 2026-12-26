@@ -19,8 +19,9 @@ const PREFIX: &str = "lua/dtpilot/";
 
 /// What the setup window can set, by the names of the panel's preferences.
 pub const SETTINGS: [&str; 4] = ["photos", "looks", "ai", "hermes_url"];
-/// The AIs of the panel, by their `--ai` name.
-pub const PANEL_AIS: [&str; 6] = [
+/// The AIs of the panel, by their `--ai` name; the first, AI off, is what it starts with.
+pub const PANEL_AIS: [&str; 7] = [
+    "none",
     "ollama",
     "claude-code",
     "claude",

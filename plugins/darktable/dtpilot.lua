@@ -27,14 +27,15 @@ M.supported = dt.configuration.version == SUPPORTED
 
 -- The AIs of the menu: what `--ai` gets, and what the owner is told.
 local AIS = {
+  { flag = "none", label = "none (AI is off)" },
   { flag = "ollama", label = "gemma (on this computer)",
-    note = "AI: gemma, on this computer.\nNothing is sent to the internet." },
+    note = "AI: gemma, on this computer. It gets small previews of\n%s.\nNothing is sent to the internet." },
   { flag = "claude-code", label = "Claude, your plan (internet)",
     note = "AI: Claude, over the internet.\nSends Anthropic small previews without metadata of\n%s." },
   { flag = "claude", label = "Claude, paid API (internet)",
     note = "AI: Claude, over the internet, billed to your API account.\nSends Anthropic small previews without metadata of\n%s." },
   { flag = "hermes", label = "Hermes Agent (your server)",
-    note = "AI: your Hermes Agent. Sends the address above small\npreviews without metadata of %s.\nHermes passes them on to the model it uses.",
+    note = "AI: your Hermes Agent. Sends the address above small\npreviews without metadata of\n%s.\nHermes passes them on to the model it uses.",
     key = "Hermes key", from = "API_SERVER_KEY on the Hermes server" },
   { flag = "openai", label = "OpenAI, paid API (internet)",
     note = "AI: OpenAI, over the internet, billed to your API account.\nSends OpenAI small previews without metadata of\n%s.",
@@ -44,7 +45,7 @@ local AIS = {
       .. "With a free key, Google may use them to improve its\nproducts and people there may see them.",
     key = "Gemini key", from = "an API key from aistudio.google.com" },
 }
-local AI_HERMES = 4
+local AI_NONE, AI_HERMES = 1, 5
 
 local LOOK_NONE, LOOK_LIGHT, LOOK_AI = 1, 2, 3
 local LOOKS = {
@@ -124,11 +125,34 @@ function M.describe(options)
   if options.look == LOOK_AI or options.review then
     local sent = options.look == LOOK_AI and "the selected photos and your look references"
       or "the selected photos"
-    lines[2] = AIS[options.ai].note:format(sent)
+    lines[2] = options.ai == AI_NONE and "This needs an AI: pick one above. AI is off until then."
+      or AIS[options.ai].note:format(sent)
   else
     lines[2] = "No AI. Everything runs on this computer."
   end
   return table.concat(lines, "\n")
+end
+
+--- What versions for a feeling send with this AI, and where, in plain words.
+function M.describe_feeling(ai)
+  if ai == AI_NONE then
+    return "Versions for a feeling need an AI: pick one above.\nAI is off until then, and nothing is sent."
+  end
+  return AIS[ai].note:format("the selected photo, its measured brightness and\ncolor, and the feeling you type")
+end
+
+--- The arguments that name this AI, its address and its key file.
+local function ai_arguments(ai)
+  local args = { "--ai", AIS[ai].flag }
+  if ai == AI_HERMES then
+    args[#args + 1] = "--ai-url"
+    args[#args + 1] = setting("hermes_url")
+  end
+  if AIS[ai].key then
+    args[#args + 1] = "--ai-key-file"
+    args[#args + 1] = key_file(ai)
+  end
+  return args
 end
 
 --- The arguments of `dtpilot` for one folder of photos.
@@ -149,9 +173,7 @@ function M.arguments(folder, names, out, options, used_styles)
   if options.look ~= LOOK_NONE then add("--look-closest") end
   if options.review then add("--review") end
   if options.look == LOOK_AI or options.review then
-    add("--ai", AIS[options.ai].flag)
-    if options.ai == AI_HERMES then add("--ai-url", setting("hermes_url")) end
-    if AIS[options.ai].key then add("--ai-key-file", key_file(options.ai)) end
+    add(table.unpack(ai_arguments(options.ai)))
   end
   return args
 end
@@ -187,7 +209,11 @@ local function problem(images, options)
   if not exists(setting("program")) then
     return "dtpilot was not found at " .. setting("program") .. " (preferences, Lua options)"
   end
-  if (options.look == LOOK_AI or options.review) and AIS[options.ai].key and not exists(key_file(options.ai)) then
+  local asks = options.look == LOOK_AI or options.review or options.feeling
+  if asks and options.ai == AI_NONE then
+    return "AI is off: pick an AI in the dtpilot panel first"
+  end
+  if asks and AIS[options.ai].key and not exists(key_file(options.ai)) then
     return "type your " .. AIS[options.ai].key .. " in the dtpilot panel first (" .. AIS[options.ai].from .. ")"
   end
   if options.look == LOOK_LIGHT and options.review then
@@ -247,11 +273,27 @@ local function cancellable(title, state)
   end)
 end
 
+--- Why the run into OUT failed. A key that was refused is dropped, so that the panel asks for it again.
+local function failure(out, ai)
+  local why = read_all(out .. ".log"):match("[Ee]rror: ([^\n]+)") or "it failed"
+  if ai and why:find("key was not accepted", 1, true) then
+    os.remove(key_file(ai))
+    if M.refresh then M.refresh() end
+  end
+  return why .. " (" .. out .. ".log)"
+end
+
 --- Shows several versions of one photo in a window: the usual edit, with the owner's styles, and
---- matched to their looks. Each version ticked there goes on a new duplicate. Returns how many, and
---- the message shown.
-function M.suggest(images)
-  local why = problem(images, { look = LOOK_NONE, review = false })
+--- matched to their looks. With a FEELING: the usual edit and three strengths of that feeling by the
+--- AI (an index of AIS). Each version ticked there goes on a new duplicate. Returns how many, and the
+--- message shown.
+function M.suggest(images, feeling, ai)
+  local why
+  if feeling then
+    feeling = feeling:match("^%s*(.-)%s*$")
+    if feeling == "" then why = "type a feeling first, such as: moody and nostalgic" end
+  end
+  why = why or problem(images, { look = LOOK_NONE, review = false, feeling = feeling, ai = ai })
   -- Installed beside dtpilot itself.
   local window = setting("program"):gsub("[^/\\]*$", "") .. "dtpilot-window" .. (WINDOWS and ".exe" or "")
   if not why and #images > 1 then
@@ -279,15 +321,20 @@ function M.suggest(images)
     if exists(setting("taste")) then add("--taste", setting("taste")) end
     add("--styles", export_used_styles())
     if setting("styles") ~= "" then add("--styles", setting("styles")) end
-    if #M.references(setting("looks")) > 0 then add("--looks", setting("looks")) end
+    if feeling then
+      -- One word, so that a feeling that starts with a dash is still text.
+      add("--feeling=" .. feeling)
+      add(table.unpack(ai_arguments(ai)))
+    elseif #M.references(setting("looks")) > 0 then
+      add("--looks", setting("looks"))
+    end
     local done = launch(args, out, state, window)
-    local text = read_all(out .. ".log")
     if state.cancelled then
       message = "dtpilot cancelled: no duplicate was made"
     elseif not done then
-      message = "dtpilot stopped: " .. (text:match("[Ee]rror: ([^\n]+)") or "it failed") .. " (" .. out .. ".log)"
+      message = "dtpilot stopped: " .. failure(out, feeling and ai)
     else
-      for sidecar in text:gmatch("pick: ([^\n]+)") do
+      for sidecar in read_all(out .. ".log"):gmatch("pick: ([^\n]+)") do
         dt.database.duplicate(image):apply_sidecar(sidecar)
         made = made + 1
       end
@@ -400,13 +447,7 @@ function M.run(images, options)
       local finished = launch(M.arguments(group.path, group.names, out, options, used_styles), out, state)
       if state.cancelled then break end
       if not finished then
-        failed = (read_all(out .. ".log"):match("[Ee]rror: ([^\n]+)") or "dtpilot failed")
-          .. " (" .. out .. ".log)"
-        if failed:find("key was not accepted", 1, true) then
-          -- Ask for it again.
-          os.remove(key_file(options.ai))
-          if M.refresh then M.refresh() end
-        end
+        failed = failure(out, options.ai)
         break
       end
       M.report = out .. "/report.html"
@@ -493,6 +534,7 @@ local function panel()
   local references = {}
   local note = dt.new_widget("label") { label = "", halign = "start" }
   local look, review, ai, address, key
+  local feeling_note = dt.new_widget("label") { label = "", halign = "start" }
 
   function M.options()
     return {
@@ -506,11 +548,11 @@ local function panel()
     -- darktable calls back while the widgets are still being made.
     if not (look and review and ai and address and key) then return end
     local options = M.options()
-    ai.sensitive = options.look == LOOK_AI or options.review
     note.label = M.describe(options)
+    feeling_note.label = AIS[options.ai] and M.describe_feeling(options.ai) or ""
     local one = AIS[options.ai] or {}
-    address.visible = ai.sensitive and options.ai == AI_HERMES
-    key.visible = ai.sensitive and one.key ~= nil
+    address.visible = options.ai == AI_HERMES
+    key.visible = one.key ~= nil
     if one.key then
       key.placeholder = exists(key_file(options.ai)) and "key saved; type a new one to replace it"
         or "key (" .. one.from .. ")"
@@ -551,10 +593,10 @@ local function panel()
   }
   ai = dt.new_widget("combobox") {
     label = "AI",
-    tooltip = "only used by the options that say so",
-    AIS[1].label, AIS[2].label, AIS[3].label, AIS[4].label, AIS[5].label, AIS[6].label,
+    tooltip = "off until you pick one; only used by the options that say so",
+    AIS[1].label, AIS[2].label, AIS[3].label, AIS[4].label, AIS[5].label, AIS[6].label, AIS[7].label,
   }
-  ai.selected = 1
+  ai.selected = AI_NONE
   for i, one in ipairs(AIS) do
     if one.flag == setting("ai") then ai.selected = i end
   end
@@ -586,6 +628,17 @@ local function panel()
   end
   refresh()
 
+  --- What was typed is kept first; if that fails, nothing runs.
+  local function after_keeping(run)
+    local kept, why = pcall(M.keep_typed)
+    if kept then run() else dt.print(tostring(why)) end
+  end
+  local feeling = dt.new_widget("entry") {
+    text = "",
+    placeholder = "a feeling, such as: moody and nostalgic",
+    tooltip = "in your own words and language; up to 200 characters",
+  }
+
   return dt.new_widget("box") {
     orientation = "vertical",
     look, review, ai, address, key, note,
@@ -593,12 +646,7 @@ local function panel()
       label = "autopilot on new duplicates",
       tooltip = "runs dtpilot on the selected photos; each result goes on a new duplicate",
       clicked_callback = function()
-        local kept, why = pcall(M.keep_typed)
-        if not kept then
-          dt.print(tostring(why))
-          return
-        end
-        dt.control.dispatch(M.run, dt.gui.action_images, M.options())
+        after_keeping(function() dt.control.dispatch(M.run, dt.gui.action_images, M.options()) end)
       end,
     },
     dt.new_widget("button") {
@@ -607,6 +655,18 @@ local function panel()
         .. "and matched to your look references (up to three, a few minutes each).\n"
         .. "Tick the ones you want: each goes on a new duplicate. Runs on this computer, without AI.",
       clicked_callback = function() dt.control.dispatch(M.suggest, dt.gui.action_images) end,
+    },
+    feeling, feeling_note,
+    dt.new_widget("button") {
+      label = "versions for this feeling",
+      tooltip = "opens the same window with your usual edit and three versions of the selected photo that show the\n"
+        .. "feeling above: subtle, medium and strong, each with the AI's reason. Uses the AI picked above.\n"
+        .. "Tick the ones you want: each goes on a new duplicate.",
+      clicked_callback = function()
+        after_keeping(function()
+          dt.control.dispatch(M.suggest, dt.gui.action_images, feeling.text, M.options().ai)
+        end)
+      end,
     },
     dt.new_widget("button") {
       label = "learn from my changes",

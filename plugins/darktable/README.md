@@ -13,8 +13,11 @@ darkroom; each result goes on a new duplicate. Put look references into `~/.loca
 choose another folder in preferences → Lua options, then press **refresh the looks**. Subfolders are read too.
 
 The AI options are off until you pick one: gemma through Ollama on this computer, Claude with your plan
-(needs Claude Code, signed in), Claude's paid API (`ant auth login` or `ANTHROPIC_API_KEY`), or a Hermes Agent
-(the panel asks for its address and key).
+(needs Claude Code, signed in), Claude's paid API (`ant auth login` or `ANTHROPIC_API_KEY`), a Hermes Agent, OpenAI or
+Google Gemini (the panel asks for the key).
+
+**versions for this feeling** needs one of them: it sends the feeling you typed, the photo's measured brightness and
+color, and small previews without metadata. The text under the box says to whom.
 
 **learn from my changes** learns from the folders in preferences → Lua options → "photos to learn from" (default
 `~/Pictures`; separate several with `;`).

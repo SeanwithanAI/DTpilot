@@ -12,7 +12,12 @@ use eframe::egui;
 use crate::{quiet, setup::dtpilot};
 
 /// `--ai` names, as the panel calls them, and what each needs.
-const AIS: [(&str, &str, &str); 6] = [
+const AIS: [(&str, &str, &str); 7] = [
+    (
+        "none",
+        "none (AI is off)",
+        "Nothing uses AI. Matching a look and your usual edit never need one.",
+    ),
     (
         "ollama",
         "gemma (on this computer)",
@@ -191,16 +196,18 @@ impl Settings {
         );
         let ai = self.now.entry("ai".to_owned()).or_default();
         let picked = AIS.iter().find(|a| a.0 == ai).unwrap_or(&AIS[0]);
-        egui::ComboBox::from_label("AI, used only by \"by scene\" and the review")
-            .selected_text(picked.1)
-            .show_ui(ui, |ui| {
-                for (name, label, _) in AIS {
-                    if ui.selectable_value(ai, name.to_owned(), label).changed() {
-                        // Never one service's key for another.
-                        self.key.clear();
-                    }
+        egui::ComboBox::from_label(
+            "AI, used only by \"by scene\", the review and versions for a feeling",
+        )
+        .selected_text(picked.1)
+        .show_ui(ui, |ui| {
+            for (name, label, _) in AIS {
+                if ui.selectable_value(ai, name.to_owned(), label).changed() {
+                    // Never one service's key for another.
+                    self.key.clear();
                 }
-            });
+            }
+        });
         ui.label(egui::RichText::new(picked.2).weak());
         if let Some((name, hint)) = KEYS.iter().find(|k| k.0 == picked.0) {
             let hint = if self.kept.contains_key(&format!("{name}_key")) {

@@ -23,6 +23,9 @@ pub struct Cast {
     pub hues: [f64; 3],
     /// How far AgX's black point moves, in EV (negative: deeper shadows keep detail).
     pub black: f64,
+    /// How much lighter than now the darkest black is on screen (AgX's target black, linear, a share
+    /// of white). Look matching leaves it at 0: a feeling may ask for faded blacks.
+    pub faded: f64,
 }
 
 /// The bounds of [`Cast::black`]: the owner's usual black point clips a night scene's shadows.
@@ -65,6 +68,7 @@ impl Cast {
             white_balance: [v[0], v[1]],
             hues: [v[2], v[3], v[4]],
             black: 0.0,
+            faded: 0.0,
         }
     }
 }
@@ -224,7 +228,7 @@ impl LookBase {
                 ..entry(None, "exposure", 7, params)
             });
         }
-        if moved(0..2) || (cast.black as f32) != 0.0 {
+        if moved(0..2) || (cast.black as f32) != 0.0 || (cast.faded as f32) != 0.0 {
             let mut f = self.agx.decode()?;
             set(&mut f, "look_brightness", v[0])?;
             set(&mut f, "curve_contrast_around_pivot", v[1])?;
@@ -236,6 +240,16 @@ impl LookBase {
                 let new = black + cast.black;
                 set(&mut f, "range_black_relative_ev", new)?;
                 set(&mut f, "curve_pivot_x", (pivot - new) / (white - new))?;
+            }
+            if (cast.faded as f32) != 0.0 {
+                let own = f.number("curve_target_display_black_ratio")?;
+                let new = own + cast.faded;
+                // darktable's own range.
+                ensure!(
+                    (0.0..=0.15).contains(&new),
+                    "AgX cannot fade its black to {new}"
+                );
+                set(&mut f, "curve_target_display_black_ratio", new)?;
             }
             let params = layouts().encode_params_onto("agx", 7, Some(&self.agx.params), &f)?;
             items.push(entry(Some(&self.agx), "agx", 7, params));
@@ -382,7 +396,7 @@ mod tests {
         let cast = Cast {
             white_balance: [0.01, -0.02],
             hues: [0.0, -20.0, 0.0],
-            black: 0.0,
+            ..Cast::default()
         };
         let base = LookBase {
             second_exposure: false,
@@ -444,6 +458,26 @@ mod tests {
         assert!((new.0 - own.0 + 5.0).abs() < 1e-5);
         assert_eq!(new.1, own.1);
         assert!((new.2 - own.2).abs() < 1e-5);
+    }
+
+    #[test]
+    fn faded_blacks_change_only_agxs_target_black() {
+        let Some(base) = base() else { return };
+        let cast = Cast {
+            faded: 0.01,
+            ..Cast::default()
+        };
+        let items = base.entries_with(&base.start().unwrap(), &cast).unwrap();
+        assert_eq!(items.len(), 1);
+        let (own, new) = (base.agx.decode().unwrap(), items[0].decode().unwrap());
+        for ((name, a), (_, b)) in own.0.iter().zip(&new.0) {
+            assert_eq!(a != b, name == "curve_target_display_black_ratio", "{name}");
+        }
+        let too_much = Cast { faded: 0.5, ..cast };
+        assert!(
+            base.entries_with(&base.start().unwrap(), &too_much)
+                .is_err()
+        );
     }
 
     #[test]

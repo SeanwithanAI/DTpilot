@@ -29,6 +29,9 @@ pub struct Request {
     /// JSON Schema the answer must follow (objects with `additionalProperties: false`).
     pub schema: Value,
     pub max_tokens: u32,
+    /// Answer at once: a local model that thinks first can think until nothing is left for the answer.
+    /// The hosted models keep their own way.
+    pub quick: bool,
 }
 
 /// A model's answer.
@@ -90,6 +93,27 @@ impl Provider for MockProvider {
     }
 }
 
+/// The schema without the ranges of its numbers, which Claude's structured outputs refuse. Whoever
+/// asks checks the numbers anyway.
+pub fn without_ranges(schema: &Value) -> Value {
+    match schema {
+        Value::Object(fields) => {
+            let number = matches!(
+                fields.get("type").and_then(Value::as_str),
+                Some("integer" | "number")
+            );
+            fields
+                .iter()
+                .filter(|(name, _)| !(number && ["minimum", "maximum"].contains(&name.as_str())))
+                .map(|(name, value)| (name.clone(), without_ranges(value)))
+                .collect::<serde_json::Map<_, _>>()
+                .into()
+        }
+        Value::Array(items) => items.iter().map(without_ranges).collect(),
+        other => other.clone(),
+    }
+}
+
 /// Parses a JSON answer from model text, tolerating a Markdown code fence around it.
 pub fn parse_json_text(text: &str) -> Result<Value> {
     let trimmed = text.trim();
@@ -116,6 +140,15 @@ mod tests {
     }
 
     #[test]
+    fn only_the_ranges_of_numbers_leave_a_schema() {
+        let schema = serde_json::json!({"type": "object", "required": ["minimum"], "properties": {
+            "minimum": {"type": "integer", "minimum": -100, "maximum": 100, "description": "x"}}});
+        let bare = serde_json::json!({"type": "object", "required": ["minimum"], "properties": {
+            "minimum": {"type": "integer", "description": "x"}}});
+        assert_eq!(without_ranges(&schema), bare);
+    }
+
+    #[test]
     fn the_mock_answers_in_order_and_records_requests() {
         let mock = MockProvider::new([serde_json::json!({"n": 1})]);
         let request = Request {
@@ -124,6 +157,7 @@ mod tests {
             text: "t".into(),
             schema: serde_json::json!({}),
             max_tokens: 100,
+            quick: false,
         };
         assert_eq!(mock.ask(&request).unwrap().json["n"], 1);
         assert!(mock.ask(&request).is_err());

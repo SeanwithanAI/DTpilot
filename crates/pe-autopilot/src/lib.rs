@@ -11,6 +11,7 @@
 //! - [`scene`]: the AI's scene classification (Phase 4), from a preview only.
 
 pub mod decide;
+pub mod feeling;
 pub mod harmony;
 pub mod looks;
 pub mod outcome;

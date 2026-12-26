@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
-use crate::provider::{Provider, Reply, Request};
+use crate::provider::{Provider, Reply, Request, without_ranges};
 
 /// The installed Claude Code and the model to ask.
 pub struct ClaudeCode {
@@ -45,7 +45,10 @@ impl ClaudeCode {
             .args(["--output-format", "stream-json", "--verbose"])
             .args(["--model", &self.model])
             .args(["--system-prompt", &request.system])
-            .args(["--json-schema", &request.schema.to_string()])
+            .args([
+                "--json-schema",
+                &without_ranges(&request.schema).to_string(),
+            ])
             .args(["--tools", "", "--setting-sources", ""])
             .args(["--strict-mcp-config", "--restricted"])
             .arg("--no-session-persistence")
@@ -159,6 +162,7 @@ mod tests {
             text: "What is it?".into(),
             schema: json!({"type": "object"}),
             max_tokens: 100,
+            quick: false,
         }
     }
 

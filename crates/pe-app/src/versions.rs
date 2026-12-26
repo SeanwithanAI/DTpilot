@@ -18,6 +18,8 @@ struct Version {
     name: String,
     picture: PathBuf,
     sidecar: PathBuf,
+    /// Why the AI made it this way, for a feeling.
+    reason: Option<String>,
 }
 
 /// What a line of `dtpilot suggest` says.
@@ -82,19 +84,11 @@ impl State {
     }
 
     fn status(&self) -> String {
-        let text = match (self.ended, &self.working_on) {
+        match (self.ended, &self.working_on) {
             (Some(true), _) => "all versions are ready".to_owned(),
-            (Some(false), _) => {
-                let why = self.error.as_deref().unwrap_or("it failed");
-                format!("dtpilot stopped: {why}")
-            }
+            (Some(false), _) => "dtpilot stopped".to_owned(),
             (None, Some(name)) => format!("working on {name}"),
             (None, None) => "starting".to_owned(),
-        };
-        if self.left_out.is_empty() {
-            text
-        } else {
-            format!("{text} (left out: {})", self.left_out.join("; "))
         }
     }
 
@@ -112,6 +106,9 @@ enum Heard {
     Line(Line, Option<egui::ColorImage>),
     Ended,
 }
+
+/// The color of what went wrong.
+const TROUBLE: egui::Color32 = egui::Color32::from_rgb(255, 170, 120);
 
 struct Window {
     state: State,
@@ -223,7 +220,20 @@ impl Window {
         }
     }
 
+    /// What went wrong, in full: the status line may be too short for it.
+    fn trouble(&self) -> Vec<String> {
+        let state = &self.state;
+        let left_out = state.left_out.iter().map(|why| format!("Left out: {why}"));
+        let error = state.error.iter().filter(|_| state.ended == Some(false));
+        left_out
+            .chain(error.map(|why| format!("dtpilot stopped: {why}")))
+            .collect()
+    }
+
     fn footer(&mut self, ui: &mut egui::Ui) {
+        for text in self.trouble() {
+            ui.add(egui::Label::new(RichText::new(text).color(TROUBLE)).wrap());
+        }
         ui.horizontal(|ui| {
             if self.state.ended.is_none() {
                 ui.spinner();
@@ -269,6 +279,9 @@ impl Window {
                             self.state.shown = i;
                         }
                         ui.checkbox(&mut self.state.ticked[i], &version.name);
+                        if let Some(reason) = &version.reason {
+                            ui.add(egui::Label::new(RichText::new(reason).weak()).wrap());
+                        }
                     });
                 }
             });
@@ -314,7 +327,12 @@ impl Window {
                 });
                 return;
             };
-            ui.vertical_centered(|ui| ui.label(RichText::new(&version.name).heading()));
+            ui.vertical_centered(|ui| {
+                ui.label(RichText::new(&version.name).heading());
+                if let Some(reason) = &version.reason {
+                    ui.add(egui::Label::new(reason).wrap());
+                }
+            });
             if let Some(Some(texture)) = self.pictures.get(shown) {
                 ui.centered_and_justified(|ui| {
                     ui.add(egui::Image::new(texture).shrink_to_fit());
@@ -374,6 +392,37 @@ mod tests {
         assert_eq!(*picked.lock().unwrap(), [PathBuf::from("/o/two.xmp")]);
     }
 
+    #[test]
+    fn each_version_for_a_feeling_shows_its_reason_and_a_failure_is_told_in_full() {
+        let (say, heard) = channel();
+        let window = Window {
+            state: State::default(),
+            pictures: Vec::new(),
+            heard,
+            child: None,
+            picked: Arc::default(),
+            failed: Arc::default(),
+        };
+        let mut harness = Harness::new_ui_state(|ui, window: &mut Window| window.show(ui), window);
+        for line in [
+            &version("usual"),
+            r#"version: {"name": "subtle", "picture": "/o/2.jpg", "sidecar": "/o/2.xmp", "reason": "Softer, «как раньше»."}"#,
+            "left out: strong: it is too dark",
+            "error: no version: the AI did not answer",
+        ] {
+            say.send(Heard::Line(read_line(line), None)).unwrap();
+        }
+        say.send(Heard::Ended).unwrap();
+        harness.run_steps(3);
+        harness.get_by_label("Softer, «как раньше».");
+        harness.get_by_label("Left out: strong: it is too dark");
+        harness.get_by_label("dtpilot stopped: no version: the AI did not answer");
+        // Shown large, the reason stands there too.
+        harness.state_mut().state.shown = 1;
+        harness.run_steps(2);
+        assert_eq!(harness.get_all_by_label("Softer, «как раньше».").count(), 2);
+    }
+
     fn version(name: &str) -> String {
         format!(
             r#"version: {{"name": "{name}", "picture": "/o/{name}.jpg", "sidecar": "/o/{name}.xmp", "more": 1}}"#
@@ -417,14 +466,9 @@ mod tests {
         );
         assert_eq!(button_label(state.picks().len()), "make 2 duplicates");
         assert_eq!(button_label(1), "make 1 duplicate");
-        state.hear(read_line("left out: Neon: too old"));
         state.ended = Some(true);
-        assert_eq!(
-            state.status(),
-            "all versions are ready (left out: Neon: too old)"
-        );
-        state.hear(read_line("error: it broke"));
+        assert_eq!(state.status(), "all versions are ready");
         state.ended = Some(false);
-        assert!(state.status().starts_with("dtpilot stopped: it broke"));
+        assert_eq!(state.status(), "dtpilot stopped");
     }
 }

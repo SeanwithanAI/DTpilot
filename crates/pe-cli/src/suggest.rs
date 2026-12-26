@@ -1,20 +1,27 @@
 //! `dtpilot suggest RAW --out DIR`: several versions of one photo to choose from: the owner's usual
 //! edit, that edit with each style they use, and that edit matched to their look references. The
-//! panel's "suggest versions" shows them in a window.
+//! panel's "suggest versions" shows them in a window. With a feeling: the usual edit and three
+//! strengths of that feeling ([`crate::feeling`]) instead.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
+use pe_ai::Provider;
 use pe_analyze::analyze;
-use pe_autopilot::sidecar::plan_sidecar;
+use pe_autopilot::feeling::{Change, Strength, check_feeling};
+use pe_autopilot::sidecar::{append_look, plan_sidecar};
 use pe_autopilot::{LookReference, Scene, StyleLibrary, decide};
+use pe_darktable::Sidecar;
 use pe_darktable::runner::{Darktable, RenderRequest};
+use pe_metrics::LinearImage;
+use pe_mimic::look::LookBase;
 use pe_output::{InputSnapshot, Output};
 use pe_taste::Taste;
 use serde::{Deserialize, Serialize};
 
 use crate::autopilot::{FROZEN_CONFIG, is_raw};
+use crate::feeling;
 use crate::harmony::harmonize;
 use crate::look::{CLOSEST_RENDERS, Look, describe_references, find_references, match_look};
 
@@ -34,7 +41,13 @@ pub struct Options<'a> {
     pub beside_darktable: bool,
     /// Renders each look's search may spend.
     pub look_renders: Option<usize>,
+    /// Versions for this feeling, by this AI, instead of styles and looks.
+    pub feeling: Option<(&'a str, &'a dyn Provider)>,
 }
+
+/// Work folder and longest edge of the renders that a feeling's settings are judged by.
+const FEELING_WORK: &str = "feeling";
+const FEELING_EDGE: u32 = 768;
 
 /// One version, also written as `N.json` next to its sidecar, so that `relearn` knows it. The window can stop
 /// dtpilot after any version. The paths are absolute.
@@ -45,8 +58,11 @@ pub struct Version {
     pub sidecar: PathBuf,
     /// The RAW's checksum.
     pub sha256: String,
-    /// Whether it was matched to a look reference.
+    /// Whether it was matched to a look reference or made for a feeling: neither is the usual edit.
     pub look: bool,
+    /// Why the AI made it this way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 /// The versions in one output folder of `suggest`.
@@ -60,6 +76,10 @@ pub fn versions_in(folder: &Path) -> Vec<Version> {
 /// Writes the versions one by one and prints a line for each as soon as it is ready:
 /// `next: NAME` before the work, then `version: {json}` or `left out: NAME: why`.
 pub fn run(options: &Options) -> Result<()> {
+    let feeling = match options.feeling {
+        Some((text, ai)) => Some((check_feeling(text)?, ai)),
+        None => None,
+    };
     let raw = pe_core::places::resolve(options.raw)
         .with_context(|| format!("cannot open {}", options.raw.display()))?;
     ensure!(is_raw(&raw), "{} is not a RAW file", raw.display());
@@ -122,7 +142,7 @@ pub fn run(options: &Options) -> Result<()> {
     let template = darktable.import_sidecar(&raw, &output.work_dir("import")?)?;
     output.remove_work("import")?;
     let mut n = 0;
-    let mut add = |name: String, text: &str, look: bool| -> Result<()> {
+    let mut add = |name: String, text: &str, look: bool, reason: Option<String>| -> Result<()> {
         n += 1;
         let sidecar = output.write(format!("{n}.xmp"), text.as_bytes())?;
         let relative = format!("{n}.jpg");
@@ -141,6 +161,7 @@ pub fn run(options: &Options) -> Result<()> {
             sidecar,
             sha256: sha.to_owned(),
             look,
+            reason,
         };
         output.write(format!("{n}.json"), &serde_json::to_vec_pretty(&version)?)?;
         say(&format!("version: {}", serde_json::to_string(&version)?));
@@ -155,9 +176,63 @@ pub fn run(options: &Options) -> Result<()> {
     };
     // The looks start from the edit without the harmony: they aim at their reference's colors.
     let (harmonized, _) = harmonize(&darktable, &output, &raw, usual.clone())?;
-    add(name, &harmonized, false)?;
+    add(name, &harmonized, false, None)?;
 
-    for style in styles_used(taste.as_ref(), &library) {
+    let mut no_version = None;
+    if let Some((feeling, ai)) = &feeling {
+        let base = LookBase::of(&Sidecar::parse(&harmonized)?.modules())?;
+        let text_for =
+            |change: &Change| append_look(&harmonized, &feeling::entries(&base, change)?);
+        // Left over if an earlier run was stopped.
+        output.remove_work(FEELING_WORK)?;
+        let mut count = 0;
+        let mut render = |change: Option<&Change>| -> Result<LinearImage> {
+            count += 1;
+            let text = change.map_or(Ok(harmonized.clone()), text_for)?;
+            let xmp = output.write_work(format!("{FEELING_WORK}/{count}.xmp"), text.as_bytes())?;
+            let jpg = output.work_dir(FEELING_WORK)?.join(format!("{count}.jpg"));
+            let mut request = RenderRequest::new(&raw, &jpg);
+            request.xmp = Some(xmp);
+            request.max_edge = Some(FEELING_EDGE);
+            darktable
+                .render(&request)
+                .with_context(|| format!("trial {count} of the feeling"))?;
+            LinearImage::load_srgb(&jpg)
+        };
+        let made = feeling::versions(
+            *ai,
+            feeling,
+            &|change| text_for(change).map(|_| ()),
+            &mut render,
+            &|step| say(&format!("next: {step}")),
+        )?;
+        output.record_work(FEELING_WORK)?;
+        output.remove_work(FEELING_WORK)?;
+        let mut why_not = Vec::new();
+        for (strength, version) in made {
+            match version {
+                Ok(change) => add(
+                    strength.name().to_owned(),
+                    &text_for(&change)?,
+                    true,
+                    Some(change.reason),
+                )?,
+                Err(why) => {
+                    say(&format!("left out: {}: {why}", strength.name()));
+                    why_not.push(why);
+                }
+            }
+        }
+        if why_not.len() == Strength::ALL.len() {
+            why_not.dedup();
+            no_version = Some(why_not.join("; "));
+        }
+    }
+    let (styles, references) = match feeling {
+        Some(_) => (vec![], vec![]),
+        None => (styles_used(taste.as_ref(), &library), references),
+    };
+    for style in styles {
         if own.style.chosen.as_ref() == Some(&style) {
             continue;
         }
@@ -171,7 +246,7 @@ pub fn run(options: &Options) -> Result<()> {
             continue;
         }
         let (text, _) = harmonize(&darktable, &output, &raw, text)?;
-        add(format!("style: {style}"), &text, false)?;
+        add(format!("style: {style}"), &text, false, None)?;
     }
 
     for reference in nearest_light(&Scene::new(&analysis.exif, None), references) {
@@ -192,7 +267,7 @@ pub fn run(options: &Options) -> Result<()> {
         };
         // A failed render stops everything: it can be the check that nothing of the owner's changed.
         let (text, _) = match_look(&darktable, &output, &raw, &usual, &look)?;
-        add(format!("look: {name}"), &text, true)?;
+        add(format!("look: {name}"), &text, true, None)?;
     }
 
     output.remove_work("darktable")?;
@@ -203,6 +278,9 @@ pub fn run(options: &Options) -> Result<()> {
             snapshot.verify_beside_darktable()?;
         }
         None => snapshot.verify()?,
+    }
+    if let Some(why) = no_version {
+        bail!("no version for this feeling: {why}");
     }
     say(&format!("done: {n} versions"));
     Ok(())

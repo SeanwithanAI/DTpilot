@@ -103,6 +103,13 @@ fn picked_versions_go_on_duplicates() {
 }
 
 #[test]
+fn a_typed_feeling_reaches_dtpilot_word_for_word() {
+    let (dir, fake) = scratch();
+    lua("feeling", dir.path(), &fake);
+    assert!(!dir.path().join("x").exists() && !Path::new("x").exists());
+}
+
+#[test]
 fn the_learn_button_learns_from_every_folder_and_goes_back() {
     let (dir, fake) = scratch();
     lua("learn", dir.path(), &fake);

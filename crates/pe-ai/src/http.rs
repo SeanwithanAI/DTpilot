@@ -8,7 +8,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
-use crate::provider::{Provider, Reply, Request, parse_json_text};
+use crate::provider::{Provider, Reply, Request, parse_json_text, without_ranges};
 
 fn client() -> Result<reqwest::blocking::Client> {
     reqwest::blocking::Client::builder()
@@ -96,7 +96,8 @@ impl Anthropic {
         )
         .system(request.system.clone())
         .output_config(
-            BetaOutputConfig::new().format(BetaJsonOutputFormat::new(request.schema.clone())),
+            BetaOutputConfig::new()
+                .format(BetaJsonOutputFormat::new(without_ranges(&request.schema))),
         );
         if FALLBACK_MODELS.contains(&self.model.as_str()) {
             params = params
@@ -200,6 +201,10 @@ impl OpenAiCompatible {
             body["reasoning_effort"] = json!("low");
         } else {
             body["max_tokens"] = json!(request.max_tokens);
+            // Ollama's word for it. Hermes, which needs the schema in the text, picks its model itself.
+            if request.quick && !self.schema_in_text {
+                body["reasoning_effort"] = json!("none");
+            }
         }
         if let Some(t) = self.temperature {
             body["temperature"] = json!(t);

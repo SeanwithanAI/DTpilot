@@ -70,12 +70,16 @@ elseif scenario == "options" then
   assert(look[1]:find("no AI") and look[2]:find("no AI") and look[3]:find("uses the AI"))
   has(look[4], "a ref (this computer, no AI)")
   has(note.label, "No AI. Everything runs on this computer.")
-  assert(ai.sensitive == false)
+  assert(ai.selected == 1)
   review.value = true
   review.clicked_callback()
-  has(note.label, "Nothing is sent to the internet")
-  assert(ai.sensitive == true)
+  -- AI is off until one is picked, and nothing runs without it.
+  has(note.label, "AI is off until then")
+  has(select(2, plugin.run({ image("in", "a.ARW") }, plugin.options())), "AI is off: pick an AI")
   ai.selected = 2
+  ai.changed_callback()
+  has(note.label, "Nothing is sent to the internet")
+  ai.selected = 3
   ai.changed_callback()
   has(note.label, "Sends Anthropic small previews without metadata of\nthe selected photos.")
   look.selected = 3
@@ -87,7 +91,7 @@ elseif scenario == "options" then
   end
   assert(not args(usual):find("--ai", 1, true) and not args(usual):find("--look", 1, true))
   has(args(plugin.options()), "--review --ai claude-code")
-  ai.selected = 3
+  ai.selected = 4
   ai.changed_callback()
   has(note.label, "billed to your API account")
   has(args(plugin.options()), "--look-closest --review --ai claude")
@@ -103,7 +107,7 @@ elseif scenario == "options" then
   os.remove(scratch .. "/looks/a ref.jpg")
   assert(plugin.refresh_looks() == 1 and #look == 4 and look.selected == 1)
   -- By light with a review would hand the look to the AI: refused.
-  local made, why = plugin.run({ image("in", "a.ARW") }, { look = 2, review = true, ai = 1 })
+  local made, why = plugin.run({ image("in", "a.ARW") }, { look = 2, review = true, ai = 2 })
   assert(made == 0)
   has(why, "the AI picks the look too")
 
@@ -157,6 +161,64 @@ elseif scenario == "suggest" then
   assert(made == 0)
   has(message, "select one photo")
 
+elseif scenario == "feeling" then
+  -- As typed in the panel: quotes, symbols and other languages reach the program as they are.
+  local ai, feeling, feeling_note, button = lib[6][3], lib[6][9], lib[6][10], lib[6][11]
+  assert(button.label == "versions for this feeling")
+  has(feeling_note.label, "need an AI: pick one above")
+  has(feeling_note.label, "nothing is sent")
+  dt.gui.action_images = { image("in it's", "a.ARW") }
+  local typed = [[  "moody" & it's $(touch x) `y` %PATH% \ <b>; --ai=claude, 懐かしい、тёплый 🌙 ]]
+  feeling.text = typed
+  button.clicked_callback()
+  has(shown[#shown], "AI is off: pick an AI")
+  for i, where in ipairs({ "on this computer", "Sends Anthropic", "billed", "Sends the address above",
+    "Sends OpenAI", "Sends Google" }) do
+    ai.selected = i + 1
+    ai.changed_callback()
+    has(feeling_note.label, where)
+    has(feeling_note.label, "the feeling you type")
+  end
+  button.clicked_callback()
+  has(shown[#shown], "type your Gemini key")
+  local file = assert(io.open(scratch .. "/dtpilot-window", "w"))
+  file:write("#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > '" .. scratch .. "/args'\n"
+    .. "echo 'pick: /o/3.xmp'\n")
+  file:close()
+  os.execute("chmod +x '" .. scratch .. "/dtpilot-window'")
+  local function args()
+    local read = assert(io.open(scratch .. "/args"))
+    local text = read:read("a")
+    read:close()
+    return text
+  end
+  ai.selected = 2
+  ai.changed_callback()
+  button.clicked_callback()
+  has(shown[#shown], "1 new duplicate")
+  assert(applied[1] == "/o/3.xmp" and #duplicated == 1)
+  has(args(), "\n--feeling=" .. typed:match("^%s*(.-)%s*$") .. "\n--ai\nollama\n")
+  assert(not args():find("--looks", 1, true) and not args():find("key-file", 1, true))
+  -- Hermes: its address, and its key only as a file.
+  ai.selected = 5
+  ai.changed_callback()
+  lib[6][5].text = "s3cret"
+  button.clicked_callback()
+  has(args(), "--ai\nhermes\n--ai-url\nhttp://localhost:8642\n--ai-key-file\n")
+  assert(not args():find("s3cret", 1, true))
+  -- Nothing typed, a line break, or more than one photo: nothing runs.
+  local before = #duplicated
+  has(select(2, plugin.suggest({ image("in", "a.ARW") }, "  ", 2)), "type a feeling first")
+  has(select(2, plugin.suggest({ image("in", "a.ARW") }, "a\nout=/x", 2)), "line break")
+  has(select(2, plugin.suggest({ image("in", "a.ARW"), image("in", "b.ARW") }, "calm", 2)), "select one photo")
+  -- A refused key is dropped and asked for again; a failed AI makes no duplicate.
+  file = assert(io.open(scratch .. "/dtpilot-window", "w"))
+  file:write("#!/bin/sh\necho 'error: Hermes: the key was not accepted by x'; exit 1\n")
+  file:close()
+  has(select(2, plugin.suggest({ image("in", "a.ARW") }, "calm", 5)), "the key was not accepted")
+  has(lib[6][5].placeholder, "API_SERVER_KEY")
+  assert(#duplicated == before and not plugin.running)
+
 elseif scenario == "real" then
   local made, message = plugin.run({ image("in", "a.ARW") }, usual)
   assert(made == 1, message)
@@ -200,7 +262,7 @@ elseif scenario == "fail" then
 elseif scenario == "hermes" then
   local look, review, ai, address, key = table.unpack(lib[6])
   assert(address.visible == false and key.visible == false and key.is_password)
-  review.value, ai.selected = true, 4
+  review.value, ai.selected = true, 5
   ai.changed_callback()
   assert(address.visible and key.visible)
   has(key.placeholder, "API_SERVER_KEY")
@@ -219,7 +281,7 @@ elseif scenario == "hermes" then
   has(refused, "the key was not accepted")
   has(key.placeholder, "API_SERVER_KEY")
   -- OpenAI and Gemini: a key each and no address; what was typed for one is not kept for another.
-  key.text, ai.selected = "for hermes", 5
+  key.text, ai.selected = "for hermes", 6
   ai.changed_callback()
   assert(key.text == "" and key.visible and not address.visible)
   has(select(2, plugin.run({ image("in", "a.ARW") }, plugin.options())), "type your OpenAI key")
@@ -230,7 +292,7 @@ elseif scenario == "hermes" then
   has(words, "--ai openai --ai-key-file")
   has(words, "/openai-key")
   assert(not words:find("--ai-url", 1, true) and not words:find("for openai", 1, true))
-  ai.selected = 6
+  ai.selected = 7
   ai.changed_callback()
   has(key.placeholder, "aistudio.google.com")
   has(plugin.describe(plugin.options()), "With a free key, Google may use them")
@@ -240,14 +302,14 @@ elseif scenario == "setup" then
   -- What was chosen in the setup window is taken over at the start, once.
   assert(prefs.photos == "/nas;/more" and prefs.ai == "claude" and prefs.setup_applied == "1-2")
   assert(prefs.looks == scratch .. "/looks" and prefs.program == program)
-  assert(plugin.options().ai == 3)
+  assert(plugin.options().ai == 4)
   local ai = lib[6][3]
-  ai.selected = 2
+  ai.selected = 3
   ai.changed_callback()
   prefs.photos = "/changed in darktable"
   package.loaded["dtpilot"] = nil
   local again = require "dtpilot"
-  assert(prefs.photos == "/changed in darktable" and again.options().ai == 2)
+  assert(prefs.photos == "/changed in darktable" and again.options().ai == 3)
 
 elseif scenario == "cancel" then
   during = true

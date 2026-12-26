@@ -109,6 +109,7 @@ pub fn request(preview: Preview) -> Request {
         schema: schema(),
         // Room for a model that thinks before it answers.
         max_tokens: 4096,
+        quick: false,
     }
 }
 

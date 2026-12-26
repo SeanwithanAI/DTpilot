@@ -97,7 +97,7 @@ fn own_part(edit: &Remembered) -> Result<Option<PastEdit>> {
     Ok(past.edited.then_some(past))
 }
 
-/// A result of dtpilot: its sidecar, and whether a look was applied.
+/// A result of dtpilot: its sidecar, and whether it has a look or a feeling.
 struct Made {
     sidecar: String,
     look: bool,
@@ -176,9 +176,11 @@ fn lesson(sidecar: &Path, raw: &Path, made: &[Made]) -> Result<Lesson> {
     Ok(match nearest {
         None => Lesson::Nothing("dtpilot's result, but its run is gone", true),
         Some((0, _)) => Lesson::Nothing("dtpilot's result as it was", false),
-        Some((_, m)) if m.look => {
-            Lesson::Nothing("made with a look, which is not your usual edit", true)
-        }
+        // Its tag tells even when so much was changed since that another result is nearer.
+        Some((_, m)) if m.look || past.look => Lesson::Nothing(
+            "made with a look or for a feeling, which is not your usual edit",
+            true,
+        ),
         Some((_, m)) => {
             edit.dtpilot = Some(m.sidecar.clone());
             if own_part(&edit)?.is_some() {
