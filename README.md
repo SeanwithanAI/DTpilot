@@ -94,7 +94,8 @@ Type a feeling into the box in the panel, such as `moody and nostalgic`, in your
 
 This needs an AI, so pick one in the panel first ([the choices](#ai-if-you-want-it)). The AI chooses brightness, contrast,
 blacks, color strength, warmth and tints within fixed limits, sees the result from darktable, and may correct it twice.
-Then dtpilot checks each version itself. One that is too dark, too bright or looks like its neighbor is left out, and so
+Then dtpilot checks each version itself. Photos that are already dark are never made darker, and at night
+lamps and signs keep their own colors. One that is too dark, too bright or looks like its neighbor is left out, and so
 is one whose settings the AI got wrong; the window says why.
 
 It changes the whole picture: there are no masks for faces or skies. On the command line:

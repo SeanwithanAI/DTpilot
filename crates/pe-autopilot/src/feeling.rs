@@ -182,7 +182,8 @@ muted colors or a cooler shadow tint show.";
 /// How to solve what dtpilot may find, for the correction.
 const REMEDIES: &str = "Too much pure black or too dark: raise brightness, raise black_point or lower \
 contrast. Too much pure white or too bright: lower brightness or contrast. Almost the same or not \
-stronger: move several of its settings further, color_strength, warmth and the tints too.";
+stronger: move several of its settings further, color_strength, warmth and the tints too. Medium belongs halfway between subtle and strong \
+in every setting: if it is too close to subtle, move it toward strong, and strong further away if it can.";
 
 fn schema(asked: &[Strength]) -> Value {
     let number = |least: i32| {

@@ -40,8 +40,13 @@ const SHADOW_TINT: f64 = 0.08;
 const HIGHLIGHT_TINT: f64 = 0.07;
 
 // What a version may do to the picture, next to the usual edit.
-/// The least and the most of the median lightness (OKLab).
+/// The least of the median lightness (OKLab): all of it in a photo as dark as the first number, and
+/// `DARKEST` of it in one as bright as the second. What is dark already only gets lost when darkened.
+const KEEPS_LIGHT: [f32; 2] = [0.3, 0.7];
 const DARKEST: f32 = 0.55;
+/// How much of its light the brightest part may lose on top of that.
+const DIMMER: f32 = 0.05;
+/// The most of the median lightness.
 const BRIGHTEST: f32 = 1.6;
 /// A near-black photo may always get this much lighter.
 const LIGHTER: f32 = 0.2;
@@ -53,15 +58,68 @@ const BLACK: f32 = 0.06;
 const WHITE: f32 = 0.985;
 /// The least mean difference (CIEDE2000) that shows between two versions side by side.
 const VISIBLE: f32 = 2.0;
+/// The same at night, where most of the picture is black in both and counts as no difference.
+const VISIBLE_AT_NIGHT: f32 = 1.5;
+
+/// What is left at night of the settings that color the whole picture: they turn black into mud and
+/// lie over lamps and signs of other colors.
+const WARMTH_AT_NIGHT: f64 = 0.35;
+const SHADOW_TINT_AT_NIGHT: f64 = 0.2;
+const HIGHLIGHT_TINT_AT_NIGHT: f64 = 0.6;
+const FADED_AT_NIGHT: f64 = 0.1;
+const MUTED_AT_NIGHT: f64 = 0.5;
+/// How much of a setting at 100 % is held back at night; small settings keep nearly all.
+const HELD_BACK_AT_NIGHT: f64 = 0.4;
+/// The most lightness that the darkest part of a night photo may get: above it, black is a gray veil.
+const VEIL: f32 = 0.16;
+/// How much smaller the difference is that the AI is asked to aim for at night.
+const AIM_AT_NIGHT: f32 = 0.7;
+
+/// Said to the AI about a dark photo.
+const NIGHT: &str = ". This is a dark photo, perhaps at night: no version may be darker than the usual edit, and \
+negative brightness does nothing. For a dark, quiet or sad feeling raise brightness only a little (5 to 25) and mute the colors or \
+cool them; for a warm or happy one raise it more and keep the colors rich. Keep the blacks clean and the lamps and signs in their own colors: show the feeling with color_strength, \
+contrast, some warmth or coolness and the highlight tint, and with little shadow tint and black_point";
+
+/// How far the settings may go on this photo, from how dark its usual edit is.
+#[derive(Clone, Copy, Debug)]
+pub struct Reach {
+    /// What is left of darkening: 1 for a daylight photo, 0 for a dark one.
+    darker: f64,
+    /// 0 for a daylight photo, 1 at night.
+    night: f64,
+}
+
+impl Reach {
+    fn of(median: f32) -> Self {
+        let between =
+            |none: f32, all: f32| f64::from(((median - none) / (all - none)).clamp(0.0, 1.0));
+        Self {
+            darker: between(0.4, 0.5),
+            night: between(0.35, 0.2),
+        }
+    }
+
+    /// A setting from -1 to 1, its far end held back at night.
+    fn held(self, share: f64) -> f64 {
+        share * (1.0 - self.night * HELD_BACK_AT_NIGHT * share.abs())
+    }
+
+    /// `at_night` at night, 1 by day.
+    fn less(self, at_night: f64) -> f64 {
+        1.0 - self.night * (1.0 - at_night)
+    }
+}
 
 /// The mean difference from the usual edit that the AI is asked to aim for. A version with less is
 /// still made.
-fn aim(strength: Strength) -> f32 {
-    match strength {
+fn aim(strength: Strength, reach: Reach) -> f32 {
+    let by_day = match strength {
         Strength::Subtle => 3.0,
         Strength::Medium => 6.0,
         Strength::Strong => 10.0,
-    }
+    };
+    by_day * (1.0 - reach.night as f32 * (1.0 - AIM_AT_NIGHT))
 }
 
 /// The hue of a tint in color balance rgb, in degrees.
@@ -79,40 +137,48 @@ fn hue(tint: Tint) -> f64 {
 }
 
 /// The history entries that make `change` on the edit.
-pub fn entries(base: &LookBase, change: &Change) -> Result<Vec<HistoryItem>> {
-    let share = |percent: i32| f64::from(percent) / 100.0;
+pub fn entries(base: &LookBase, change: &Change, reach: Reach) -> Result<Vec<HistoryItem>> {
+    let share = |percent: i32| reach.held(f64::from(percent) / 100.0);
+    let darkening = |v: f64| if v < 0.0 { v * reach.darker } else { v };
     let mut settings = base.start()?;
     let v = &mut settings.values;
-    v[0] *= BRIGHTNESS.powf(share(change.brightness));
+    v[0] *= BRIGHTNESS.powf(darkening(share(change.brightness)));
     v[1] *= CONTRAST.powf(share(change.contrast));
     let color = share(change.color_strength);
-    v[2] += color * if color < 0.0 { MUTED } else { VIVID };
+    v[2] += color
+        * if color < 0.0 {
+            MUTED * reach.less(MUTED_AT_NIGHT)
+        } else {
+            VIVID
+        };
     for (at, tint, amount) in [
         (
             3,
             change.shadow_tint,
-            share(change.shadow_tint_amount) * SHADOW_TINT,
+            share(change.shadow_tint_amount) * SHADOW_TINT * reach.less(SHADOW_TINT_AT_NIGHT),
         ),
         (
             5,
             change.highlight_tint,
-            share(change.highlight_tint_amount) * HIGHLIGHT_TINT,
+            share(change.highlight_tint_amount)
+                * HIGHLIGHT_TINT
+                * reach.less(HIGHLIGHT_TINT_AT_NIGHT),
         ),
     ] {
         let hue = hue(tint).to_radians();
         v[at] += amount * hue.cos();
         v[at + 1] += amount * hue.sin();
     }
-    let black = share(change.black_point);
+    let black = darkening(share(change.black_point));
     let mut cast = Cast {
         black: (-black).max(0.0) * DEEPER,
         // The eye sees the first bit of light in black best.
-        faded: black.max(0.0).powi(2) * FADED,
+        faded: black.max(0.0).powi(2) * FADED * reach.less(FADED_AT_NIGHT),
         ..Cast::default()
     };
     if change.warmth != 0 {
         // A bluer light is assumed, so its correction warms.
-        let shift = -share(change.warmth) * WARMTH;
+        let shift = -share(change.warmth) * WARMTH * reach.less(WARMTH_AT_NIGHT);
         let shifted = match &base.calibration {
             Some(own) => shift_illuminant(own, shift)?.map(|(new, _)| (own, new)),
             None => None,
@@ -129,7 +195,7 @@ pub fn entries(base: &LookBase, change: &Change) -> Result<Vec<HistoryItem>> {
 }
 
 /// A rendered picture with what the limits need.
-struct Measured {
+pub struct Measured {
     image: LinearImage,
     stats: LookStats,
     black: f32,
@@ -137,7 +203,7 @@ struct Measured {
 }
 
 impl Measured {
-    fn of(image: LinearImage) -> Self {
+    pub fn of(image: LinearImage) -> Self {
         let share = |test: &dyn Fn(f32) -> bool| {
             let n = image
                 .pixels
@@ -152,6 +218,10 @@ impl Measured {
             white: share(&|l| l > WHITE),
             image,
         }
+    }
+
+    pub fn reach(&self) -> Reach {
+        Reach::of(self.stats.lightness[2])
     }
 
     fn shown(&self) -> Result<Shown> {
@@ -181,12 +251,19 @@ impl Measured {
         })
     }
 
+    /// The share of its light that a version of this keeps at least.
+    fn keeps(&self) -> f32 {
+        let [dark, bright] = KEEPS_LIGHT;
+        let along = ((self.stats.lightness[2] - dark) / (bright - dark)).clamp(0.0, 1.0);
+        1.0 + along * (DARKEST - 1.0)
+    }
+
     /// The least and the most of a version's median lightness, and the most black and white it may
     /// have, if this is the usual edit.
     fn room(&self) -> [f32; 4] {
         let own = self.stats.lightness[2];
         [
-            own * DARKEST,
+            own * self.keeps(),
             (own * BRIGHTEST).max(own + LIGHTER),
             self.black + MORE_BLACK,
             self.white + MORE_WHITE,
@@ -211,6 +288,26 @@ impl Measured {
                 most * 100.0
             ));
         }
+        let (veil, most) = (self.stats.lightness[0], VEIL.max(usual.stats.lightness[0]));
+        if usual.reach().night > 0.0 && veil > most {
+            return Some(format!(
+                "its blacks turned gray: the darkest parts are {:.0}, and must stay below {:.0}; lower black_point \
+                 and brightness, or raise contrast",
+                veil * 100.0,
+                most * 100.0
+            ));
+        }
+        let (lights, least) = (
+            self.stats.lightness[4],
+            usual.stats.lightness[4] * (usual.keeps() - DIMMER),
+        );
+        if lights < least {
+            return Some(format!(
+                "its lights are too dim: the brightest parts are {:.0}, and must stay above {:.0}",
+                lights * 100.0,
+                least * 100.0
+            ));
+        }
         for (now, most, what) in [(self.black, black, "black"), (self.white, white, "white")] {
             if now > most {
                 return Some(format!(
@@ -231,14 +328,16 @@ fn problems(
     versions: &BTreeMap<Strength, Measured>,
 ) -> Result<BTreeMap<Strength, String>> {
     let mut found = BTreeMap::new();
+    let night = usual.reach().night as f32;
+    let visible = VISIBLE + night * (VISIBLE_AT_NIGHT - VISIBLE);
     let mut before = ("the usual edit", usual, 0.0);
     for (strength, version) in versions {
         let from_usual = compare(&usual.image, &version.image)?.mean_delta_e;
         let step = compare(&before.1.image, &version.image)?.mean_delta_e;
         let problem = version.beyond_limits(usual).or_else(|| {
-            if step < VISIBLE {
+            if step < visible {
                 Some(format!(
-                    "it looks almost the same as {} (difference {step:.1}, at least {VISIBLE:.1} is needed)",
+                    "it looks almost the same as {} (difference {step:.1}, at least {visible:.1} is needed)",
                     before.0
                 ))
             } else if from_usual <= before.2 {
@@ -258,14 +357,15 @@ fn problems(
 }
 
 /// The versions for a feeling: each strength's settings, or why there is no such version.
-/// `possible` tells whether the edit can take some settings. `render` develops the photo with them;
-/// `None` is the usual edit. It fails only when darktable does, which stops everything. `say` hears
+/// `usual` is the usual edit, `possible` tells whether it can take some settings, and `render` develops the
+/// photo with them. It fails only when darktable does, which stops everything. `say` hears
 /// what is being done.
 pub fn versions(
     provider: &dyn Provider,
     feeling: &str,
+    usual: &Measured,
     possible: &dyn Fn(&Change) -> Result<()>,
-    render: &mut dyn FnMut(Option<&Change>) -> Result<LinearImage>,
+    render: &mut dyn FnMut(&Change) -> Result<LinearImage>,
     say: &dyn Fn(&str),
 ) -> Result<BTreeMap<Strength, Result<Change, String>>> {
     let mut left_out: BTreeMap<Strength, String> = BTreeMap::new();
@@ -283,13 +383,17 @@ pub fn versions(
                 .map(|(s, c)| (s, c.and_then(|c| possible(&c).map(|()| c))))
                 .collect())
         };
-    let usual = Measured::of(render(None)?);
     let usual_shown = usual.shown()?;
     let [least, most, black, white] = usual.room().map(|v| (v * 100.0).round());
-    let room = format!(
+    let reach = usual.reach();
+    let mut room = format!(
         "middle lightness from {least} to {most}, pure black at most {black} % and pure white at most {white} % \
          of the picture"
     );
+
+    if reach.night > 0.0 {
+        room += NIGHT;
+    }
 
     say("the AI's settings for this feeling");
     let answer = match ask(&first_request(feeling, &usual_shown, &room), &Strength::ALL) {
@@ -310,9 +414,9 @@ pub fn versions(
     say("the three strengths of this feeling");
     let mut measured = BTreeMap::new();
     for (strength, change) in &changes {
-        measured.insert(*strength, Measured::of(render(Some(change))?));
+        measured.insert(*strength, Measured::of(render(change)?));
     }
-    let mut wrong = problems(&usual, &measured)?;
+    let mut wrong = problems(usual, &measured)?;
 
     for round in 1..=CORRECTIONS {
         if changes.is_empty() {
@@ -330,7 +434,7 @@ pub fn versions(
                     change: change.clone(),
                     shown: measured[strength].shown()?,
                     problem: wrong.get(strength).cloned(),
-                    timid: (away < aim(*strength)).then_some((away, aim(*strength))),
+                    timid: (away < aim(*strength, reach)).then_some((away, aim(*strength, reach))),
                 },
             );
         }
@@ -361,16 +465,16 @@ pub fn versions(
                 }
             }
         }
-        wrong = problems(&usual, &measured)?;
+        wrong = problems(usual, &measured)?;
         if !moved {
             break;
         }
         say(&format!("the corrected versions ({round})"));
         let mut new_measured = BTreeMap::new();
         for (strength, change) in &new_changes {
-            new_measured.insert(*strength, Measured::of(render(Some(change))?));
+            new_measured.insert(*strength, Measured::of(render(change)?));
         }
-        let new_wrong = problems(&usual, &new_measured)?;
+        let new_wrong = problems(usual, &new_measured)?;
         // A correction that breaks a limit does not replace versions that kept it.
         if new_wrong.len() <= wrong.len() {
             (changes, measured, wrong) = (new_changes, new_measured, new_wrong);
@@ -419,15 +523,16 @@ mod tests {
     fn run(answers: Vec<Value>) -> (Outcome, usize, usize) {
         let mock = MockProvider::new(answers);
         let mut renders = 0;
-        let mut render = |change: Option<&Change>| {
+        let mut render = |change: &Change| {
             renders += 1;
-            Ok(picture(change))
+            Ok(picture(Some(change)))
         };
         let possible = |c: &Change| -> Result<()> {
             anyhow::ensure!(c.warmth == 0, "no white balance");
             Ok(())
         };
-        let made = versions(&mock, "calm", &possible, &mut render, &|_| {}).unwrap();
+        let usual = Measured::of(picture(None));
+        let made = versions(&mock, "calm", &usual, &possible, &mut render, &|_| {}).unwrap();
         assert_eq!(made.len(), 3, "every strength is made or left out");
         (
             made.into_values()
@@ -447,7 +552,7 @@ mod tests {
         let good = three(-15, -30, -45);
         let (made, asked, renders) = run(vec![good.clone(), good]);
         assert_eq!(made, [Ok(-15), Ok(-30), Ok(-45)]);
-        assert_eq!((asked, renders), (2, 4));
+        assert_eq!((asked, renders), (2, 3));
     }
 
     #[test]
@@ -459,7 +564,7 @@ mod tests {
             three(-20, -35, -50),
         ]);
         assert_eq!(made, [Ok(-15), Ok(-30), Ok(-45)]);
-        assert_eq!((asked, renders), (3, 10));
+        assert_eq!((asked, renders), (3, 9));
     }
 
     #[test]
@@ -481,9 +586,9 @@ mod tests {
 
     #[test]
     fn a_feeling_may_go_darker_than_a_look() {
-        let dark = three(-20, -45, -70);
+        let dark = three(-20, -40, -60);
         let (made, _, _) = run(vec![dark.clone(), dark]);
-        assert_eq!(made[2], Ok(-70));
+        assert_eq!(made[2], Ok(-60));
         let lightness = |c| {
             Measured::of(picture(Some(
                 &serde_json::from_value::<Change>(change(c)).unwrap(),
@@ -491,7 +596,58 @@ mod tests {
             .stats
             .lightness[2]
         };
-        assert!(lightness(-70) / lightness(0) < crate::look::DARKEST - 0.2);
+        assert!(lightness(-60) / lightness(0) < crate::look::DARKEST - 0.2);
+    }
+
+    #[test]
+    fn a_dark_photo_keeps_its_light_and_a_daylight_one_all_settings() {
+        let of = |factor: f32| {
+            let mut image = picture(None);
+            for pixel in &mut image.pixels {
+                *pixel = pixel.map(|v| v * factor);
+            }
+            Measured::of(image)
+        };
+        let (day, night) = (of(0.6), of(0.02));
+        assert_eq!(
+            day.keeps(),
+            1.0 + (day.stats.lightness[2] - 0.3) / 0.4 * (DARKEST - 1.0)
+        );
+        assert_eq!((day.reach().darker, day.reach().night), (1.0, 0.0));
+        assert_eq!(day.reach().less(SHADOW_TINT_AT_NIGHT), 1.0);
+        assert_eq!(
+            (night.keeps(), night.reach().darker, night.reach().night),
+            (1.0, 0.0, 1.0)
+        );
+        assert!((night.reach().less(SHADOW_TINT_AT_NIGHT) - SHADOW_TINT_AT_NIGHT).abs() < 1e-9);
+        assert!(
+            of(0.017)
+                .beyond_limits(&night)
+                .unwrap()
+                .contains("too dark")
+        );
+        assert!(of(0.025).beyond_limits(&night).is_none());
+        // Small settings are kept, large ones held back, and only at night.
+        assert_eq!(day.reach().held(-1.0), -1.0);
+        assert!((night.reach().held(-1.0) + 0.6).abs() < 1e-9);
+        assert!(night.reach().held(0.25) > 0.22);
+        let mut veiled = of(0.02).image;
+        for pixel in &mut veiled.pixels {
+            *pixel = pixel.map(|v| v + 0.006);
+        }
+        let why = Measured::of(veiled).beyond_limits(&night).unwrap();
+        assert!(why.contains("blacks turned gray"), "{why}");
+    }
+
+    #[test]
+    fn dimmed_lights_are_refused_even_if_the_middle_is_kept() {
+        let usual = Measured::of(picture(None));
+        let mut image = picture(None);
+        for pixel in &mut image.pixels {
+            *pixel = pixel.map(|v| v.min(0.08));
+        }
+        let why = Measured::of(image).beyond_limits(&usual);
+        assert!(why.unwrap().contains("lights are too dim"));
     }
 
     #[test]

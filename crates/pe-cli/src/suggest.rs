@@ -21,7 +21,7 @@ use pe_taste::Taste;
 use serde::{Deserialize, Serialize};
 
 use crate::autopilot::{FROZEN_CONFIG, is_raw};
-use crate::feeling;
+use crate::feeling::{self, Measured};
 use crate::harmony::harmonize;
 use crate::look::{CLOSEST_RENDERS, Look, describe_references, find_references, match_look};
 
@@ -181,14 +181,11 @@ pub fn run(options: &Options) -> Result<()> {
     let mut no_version = None;
     if let Some((feeling, ai)) = &feeling {
         let base = LookBase::of(&Sidecar::parse(&harmonized)?.modules())?;
-        let text_for =
-            |change: &Change| append_look(&harmonized, &feeling::entries(&base, change)?);
         // Left over if an earlier run was stopped.
         output.remove_work(FEELING_WORK)?;
         let mut count = 0;
-        let mut render = |change: Option<&Change>| -> Result<LinearImage> {
+        let mut render = |text: &str| -> Result<LinearImage> {
             count += 1;
-            let text = change.map_or(Ok(harmonized.clone()), text_for)?;
             let xmp = output.write_work(format!("{FEELING_WORK}/{count}.xmp"), text.as_bytes())?;
             let jpg = output.work_dir(FEELING_WORK)?.join(format!("{count}.jpg"));
             let mut request = RenderRequest::new(&raw, &jpg);
@@ -199,11 +196,16 @@ pub fn run(options: &Options) -> Result<()> {
                 .with_context(|| format!("trial {count} of the feeling"))?;
             LinearImage::load_srgb(&jpg)
         };
+        let usual = Measured::of(render(&harmonized)?);
+        let reach = usual.reach();
+        let text_for =
+            |change: &Change| append_look(&harmonized, &feeling::entries(&base, change, reach)?);
         let made = feeling::versions(
             *ai,
             feeling,
+            &usual,
             &|change| text_for(change).map(|_| ()),
-            &mut render,
+            &mut |change| render(&text_for(change)?),
             &|step| say(&format!("next: {step}")),
         )?;
         output.record_work(FEELING_WORK)?;
