@@ -56,6 +56,8 @@ const MORE_WHITE: f32 = 0.10;
 /// OKLab lightness below which nothing can be seen, and above which it is paper white.
 const BLACK: f32 = 0.06;
 const WHITE: f32 = 0.985;
+/// OKLab lightness from which a color can be told.
+const SEEN: f32 = 0.15;
 /// The least mean difference (CIEDE2000) that shows between two versions side by side.
 const VISIBLE: f32 = 2.0;
 /// The same at night, where most of the picture is black in both and counts as no difference.
@@ -65,6 +67,10 @@ const VISIBLE_AT_NIGHT: f32 = 1.5;
 /// lie over lamps and signs of other colors.
 const WARMTH_AT_NIGHT: f64 = 0.35;
 const SHADOW_TINT_AT_NIGHT: f64 = 0.2;
+/// Cool colors suit a night with lights of several colors, so more of them is left there. Under orange lamps alone
+/// they only turn green.
+const COOLNESS_AT_NIGHT: f64 = 1.0;
+const COOL_SHADOW_TINT_AT_NIGHT: f64 = 0.6;
 const HIGHLIGHT_TINT_AT_NIGHT: f64 = 0.6;
 const FADED_AT_NIGHT: f64 = 0.1;
 const MUTED_AT_NIGHT: f64 = 0.5;
@@ -81,6 +87,16 @@ negative brightness does nothing. For a dark, quiet or sad feeling raise brightn
 cool them; for a warm or happy one raise it more and keep the colors rich. Keep the blacks clean and the lamps and signs in their own colors: show the feeling with color_strength, \
 contrast, some warmth or coolness and the highlight tint, and with little shadow tint and black_point";
 
+/// Said on top of it when the lights have several colors: what the owner picked for a moody night street.
+const MIXED: &str = ". The lights here have several colors, so a dark, quiet, sad or nostalgic feeling may cool the \
+night. For such a feeling, subtle: a little more light and slightly muted colors, near neutral (brightness about 45, \
+color_strength about -40, warmth about 0). Medium: a cool blue night (brightness about 25, contrast about 30, \
+color_strength about -15, warmth about -90, shadow_tint blue about 80). Strong: teal shadows against warm lights \
+(brightness about 30, contrast about 45, color_strength about 10, warmth about -60, shadow_tint teal about 100, \
+highlight_tint orange about 80). For any other feeling choose freely and do not cool it unless the feeling is cool";
+/// The share of the visible picture that is bluish from which the lights have several colors.
+const SEVERAL_COLORS: f32 = 0.1;
+
 /// How far the settings may go on this photo, from how dark its usual edit is.
 #[derive(Clone, Copy, Debug)]
 pub struct Reach {
@@ -88,15 +104,18 @@ pub struct Reach {
     darker: f64,
     /// 0 for a daylight photo, 1 at night.
     night: f64,
+    /// Whether the lights have several colors.
+    mixed: bool,
 }
 
 impl Reach {
-    fn of(median: f32) -> Self {
+    fn of(median: f32, bluish: f32) -> Self {
         let between =
             |none: f32, all: f32| f64::from(((median - none) / (all - none)).clamp(0.0, 1.0));
         Self {
             darker: between(0.4, 0.5),
             night: between(0.35, 0.2),
+            mixed: bluish >= SEVERAL_COLORS,
         }
     }
 
@@ -140,6 +159,10 @@ fn hue(tint: Tint) -> f64 {
 pub fn entries(base: &LookBase, change: &Change, reach: Reach) -> Result<Vec<HistoryItem>> {
     let share = |percent: i32| reach.held(f64::from(percent) / 100.0);
     let darkening = |v: f64| if v < 0.0 { v * reach.darker } else { v };
+    let shadow_left = match change.shadow_tint {
+        Tint::Teal | Tint::Blue | Tint::Purple if reach.mixed => COOL_SHADOW_TINT_AT_NIGHT,
+        _ => SHADOW_TINT_AT_NIGHT,
+    };
     let mut settings = base.start()?;
     let v = &mut settings.values;
     v[0] *= BRIGHTNESS.powf(darkening(share(change.brightness)));
@@ -155,7 +178,7 @@ pub fn entries(base: &LookBase, change: &Change, reach: Reach) -> Result<Vec<His
         (
             3,
             change.shadow_tint,
-            share(change.shadow_tint_amount) * SHADOW_TINT * reach.less(SHADOW_TINT_AT_NIGHT),
+            share(change.shadow_tint_amount) * SHADOW_TINT * reach.less(shadow_left),
         ),
         (
             5,
@@ -178,7 +201,13 @@ pub fn entries(base: &LookBase, change: &Change, reach: Reach) -> Result<Vec<His
     };
     if change.warmth != 0 {
         // A bluer light is assumed, so its correction warms.
-        let shift = -share(change.warmth) * WARMTH * reach.less(WARMTH_AT_NIGHT);
+        let shift = -share(change.warmth)
+            * WARMTH
+            * reach.less(if change.warmth < 0 && reach.mixed {
+                COOLNESS_AT_NIGHT
+            } else {
+                WARMTH_AT_NIGHT
+            });
         let shifted = match &base.calibration {
             Some(own) => shift_illuminant(own, shift)?.map(|(new, _)| (own, new)),
             None => None,
@@ -200,10 +229,20 @@ pub struct Measured {
     stats: LookStats,
     black: f32,
     white: f32,
+    /// The share of what can be seen that leans to blue.
+    bluish: f32,
 }
 
 impl Measured {
     pub fn of(image: LinearImage) -> Self {
+        let (mut seen, mut blue) = (0usize, 0usize);
+        for p in &image.pixels {
+            let [l, _, b] = linear_srgb_to_oklab(p.map(|v| v.clamp(0.0, 1.0)));
+            if l > SEEN {
+                seen += 1;
+                blue += usize::from(b < -0.005);
+            }
+        }
         let share = |test: &dyn Fn(f32) -> bool| {
             let n = image
                 .pixels
@@ -216,12 +255,13 @@ impl Measured {
             stats: LookStats::of(&image),
             black: share(&|l| l < BLACK),
             white: share(&|l| l > WHITE),
+            bluish: blue as f32 / seen.max(1) as f32,
             image,
         }
     }
 
     pub fn reach(&self) -> Reach {
-        Reach::of(self.stats.lightness[2])
+        Reach::of(self.stats.lightness[2], self.bluish)
     }
 
     fn shown(&self) -> Result<Shown> {
@@ -393,6 +433,9 @@ pub fn versions(
 
     if reach.night > 0.0 {
         room += NIGHT;
+        if reach.mixed {
+            room += MIXED;
+        }
     }
 
     say("the AI's settings for this feeling");
@@ -627,6 +670,14 @@ mod tests {
                 .contains("too dark")
         );
         assert!(of(0.025).beyond_limits(&night).is_none());
+        // Cool colors are for a night with lights of several colors.
+        assert!(!night.reach().mixed);
+        let mut signs = of(0.02).image;
+        for pixel in signs.pixels.iter_mut().step_by(4) {
+            *pixel = [0.02, 0.03, 0.2];
+        }
+        let signs = Measured::of(signs);
+        assert!(signs.reach().mixed && signs.reach().night > 0.0);
         // Small settings are kept, large ones held back, and only at night.
         assert_eq!(day.reach().held(-1.0), -1.0);
         assert!((night.reach().held(-1.0) + 0.6).abs() < 1e-9);
