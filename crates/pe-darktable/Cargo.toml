@@ -1,0 +1,23 @@
+[package]
+name = "pe-darktable"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "darktable 5.6.2 interoperability: parameter layouts, XMP sidecars, styles, guarded darktable-cli runner"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+pe-core.workspace = true
+base64.workspace = true
+flate2.workspace = true
+quick-xml.workspace = true
+sha2.workspace = true
+md-5.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+pe-testkit.workspace = true

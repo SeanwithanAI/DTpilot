@@ -1,0 +1,20 @@
+[package]
+name = "pe-taste"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "dtpilot: the owner's taste, learned read-only from past darktable sidecars"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+pe-analyze.workspace = true
+pe-darktable.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+pe-testkit.workspace = true

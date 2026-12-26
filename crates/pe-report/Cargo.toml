@@ -1,0 +1,24 @@
+[package]
+name = "pe-report"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "dtpilot: darktable-cli previews and the self-contained HTML report"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+pe-autopilot.workspace = true
+pe-darktable.workspace = true
+pe-output.workspace = true
+pe-taste.workspace = true
+serde.workspace = true
+jpeg-encoder.workspace = true
+pe-core.workspace = true
+pe-metrics.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

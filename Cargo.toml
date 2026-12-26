@@ -1,0 +1,60 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/SeanwithanAI/DTpilot"
+
+[workspace.dependencies]
+pe-core = { path = "crates/pe-core" }
+pe-metrics = { path = "crates/pe-metrics" }
+pe-testkit = { path = "crates/pe-testkit" }
+pe-darktable = { path = "crates/pe-darktable" }
+pe-output = { path = "crates/pe-output" }
+pe-analyze = { path = "crates/pe-analyze" }
+pe-taste = { path = "crates/pe-taste" }
+pe-autopilot = { path = "crates/pe-autopilot" }
+pe-report = { path = "crates/pe-report" }
+pe-mimic = { path = "crates/pe-mimic" }
+pe-ai = { path = "crates/pe-ai" }
+anyhow = "1"
+dunce = "1.0.5"
+process-wrap = { version = "11.1.0", features = ["std"] }
+# Windows drawn with OpenGL; the fonts are built in.
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+egui_kittest = "0.38.1"
+# The system's own dialog to choose a folder.
+rfd = "0.18.0"
+kamadak-exif = "0.6.2"
+clap = { version = "4", features = ["derive"] }
+jpeg-encoder = "0.7"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff"] }
+base64 = "0.22"
+# The system zlib, which darktable links too (zlib-ng on the owner's system): blobs then compress
+# byte for byte as darktable compresses them.
+flate2 = { version = "1.1", default-features = false, features = ["zlib"] }
+quick-xml = "0.42"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.11"
+md-5 = "0.11"
+tempfile = "3"
+# Only for the optional AI providers (pe-ai feature `http`).
+anthropic = "0.5.0"
+tokio = { version = "1.55.0", features = ["rt"] }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"
+
+# Image math is unusably slow unoptimized, and tests run on real photos.
+[profile.dev]
+opt-level = 2
+[profile.test]
+opt-level = 2

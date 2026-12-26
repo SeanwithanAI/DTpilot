@@ -1,0 +1,21 @@
+[package]
+name = "pe-mimic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "dtpilot: style mimic, darktable settings fitted to a reference look (Phase 3)"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+pe-darktable.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+pe-testkit.workspace = true
+pe-autopilot.workspace = true
+pe-metrics.workspace = true
+tempfile.workspace = true

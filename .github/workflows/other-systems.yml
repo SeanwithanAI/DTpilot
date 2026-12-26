@@ -1,0 +1,49 @@
+# Builds dtpilot and runs the tests that need no photos on Windows and macOS. The full checks,
+# with the photos, are the author's full checks on the owner's computer.
+# It runs only when started by hand or when the pushed commit's
+# message says [other-systems].
+name: Windows and macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[other-systems]')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    # Here and not for the whole file: a push that builds nothing must not cancel a build.
+    concurrency:
+      group: other-systems-${{ matrix.os }}-${{ github.ref }}
+      cancel-in-progress: true
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Lints
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - name: Tests
+        if: success() || failure()
+        run: cargo test --workspace --no-fail-fast
+      # Only to see that it works; the downloads come from release.yml.
+      - name: Programs
+        shell: bash
+        run: sh packaging/package.sh

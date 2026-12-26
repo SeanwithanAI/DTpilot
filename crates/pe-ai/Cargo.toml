@@ -1,0 +1,30 @@
+[package]
+name = "pe-ai"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Optional AI help behind a provider interface (dtpilot)"
+
+[lints]
+workspace = true
+
+[features]
+# The network clients (Anthropic through its official SDK, OpenAI-compatible, Gemini). Off by default: without it the crate
+# has only the interface and the mock provider, and cannot send anything.
+http = ["dep:reqwest", "dep:anthropic", "dep:tokio"]
+
+[dependencies]
+pe-core.workspace = true
+anyhow.workspace = true
+base64.workspace = true
+jpeg-encoder.workspace = true
+serde_json.workspace = true
+reqwest = { workspace = true, optional = true }
+anthropic = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+
+[dev-dependencies]
+image.workspace = true
+pe-testkit.workspace = true
+tempfile.workspace = true

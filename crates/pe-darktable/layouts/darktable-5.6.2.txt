@@ -1,0 +1,1155 @@
+# Parameter layouts of darktable 5.6.2, one per module version and blend version that occurs in the
+# reference styles and edits and in the owner's sidecars in ~/Pictures/Photography. Ported from
+# darktable's source at tag release-5.6.2 (GPL-3.0-or-later): the parameter structs in src/iop/*.c
+# (current version, or the legacy struct in legacy_params()) and in src/develop/blend.c and blend.h.
+# Constants and enum types are resolved: every enum is a 4-byte int. Field order, types and array
+# sizes are darktable's; a blob decodes only if its length equals the size given here.
+#
+#   @struct NAME          a struct used inside parameters
+#   @params OP V size N   op_params of darktable operation OP, module version V
+#   @blend V size N       blendop_params, blend version V (version 0 in old styles is version 1)
+#
+# Types: float (f32), int (i32, also gboolean and enums), uint (u32), u16, char (text, NUL padded),
+# or a struct name. Little-endian, C layout (natural alignment).
+
+@struct dt_iop_basecurve_node_t
+float x;
+float y;
+
+@struct dt_iop_colorzones_node_t
+float x;
+float y;
+
+@struct dt_iop_retouch_form_data_t
+int formid;
+int scale;
+int algorithm;
+int blur_type;
+float blur_radius;
+int fill_mode;
+float fill_color[3];
+float fill_brightness;
+int distort_mode;
+
+@struct dt_iop_rgbcurve_node_t
+float x;
+float y;
+
+@struct dt_iop_tonecurve_node_t
+float x;
+float y;
+
+@struct dt_iop_vector_2d_t
+float x;
+float y;
+
+@params agx 7 size 144
+float look_lift;
+float look_slope;
+float look_brightness;
+float look_saturation;
+float look_original_hue_mix_ratio;
+float range_black_relative_ev;
+float range_white_relative_ev;
+float dynamic_range_scaling;
+float curve_pivot_x;
+float curve_pivot_y_linear_output;
+float curve_contrast_around_pivot;
+float curve_linear_ratio_below_pivot;
+float curve_linear_ratio_above_pivot;
+float curve_toe_power;
+float curve_shoulder_power;
+float curve_gamma;
+int auto_gamma;
+float curve_target_display_black_ratio;
+float curve_target_display_white_ratio;
+int base_primaries;
+int disable_primaries_adjustments;
+float red_inset;
+float red_rotation;
+float green_inset;
+float green_rotation;
+float blue_inset;
+float blue_rotation;
+float master_outset_ratio;
+float master_unrotation_ratio;
+float red_outset;
+float red_unrotation;
+float green_outset;
+float green_unrotation;
+float blue_outset;
+float blue_unrotation;
+int completely_reverse_primaries;
+
+@params ashift 5 size 892
+float rotation;
+float lensshift_v;
+float lensshift_h;
+float shear;
+float f_length;
+float crop_factor;
+float orthocorr;
+float aspect;
+int mode;
+int cropmode;
+float cl;
+float cr;
+float ct;
+float cb;
+float last_drawn_lines[200];
+int last_drawn_lines_count;
+float last_quad_lines[8];
+
+@params atrous 1 size 244
+int octaves;
+float x[5][6];
+float y[5][6];
+
+@params atrous 2 size 248
+int octaves;
+float x[5][6];
+float y[5][6];
+float mix;
+
+@params basecurve 2 size 504
+dt_iop_basecurve_node_t basecurve[3][20];
+int basecurve_nodes[3];
+int basecurve_type[3];
+
+@params basecurve 5 size 516
+dt_iop_basecurve_node_t basecurve[3][20];
+int basecurve_nodes[3];
+int basecurve_type[3];
+int exposure_fusion;
+float exposure_stops;
+float exposure_bias;
+
+@params basecurve 6 size 520
+dt_iop_basecurve_node_t basecurve[3][20];
+int basecurve_nodes[3];
+int basecurve_type[3];
+int exposure_fusion;
+float exposure_stops;
+float exposure_bias;
+int preserve_colors;
+
+@params basicadj 2 size 44
+float black_point;
+float exposure;
+float hlcompr;
+float hlcomprthresh;
+float contrast;
+int preserve_colors;
+float middle_grey;
+float brightness;
+float saturation;
+float vibrance;
+float clip;
+
+@params bilat 1 size 12
+float sigma_r;
+float sigma_s;
+float detail;
+
+@params bilat 3 size 20
+int mode;
+float sigma_r;
+float sigma_s;
+float detail;
+float midtone;
+
+@params bloom 1 size 12
+float size;
+float threshold;
+float strength;
+
+@params blurs 1 size 36
+int type;
+int radius;
+int blades;
+float concavity;
+float linearity;
+float rotation;
+float angle;
+float curvature;
+float offset;
+
+@params borders 4 size 120
+float color[3];
+float aspect;
+char aspect_text[20];
+int aspect_orient;
+float size;
+float pos_h;
+char pos_h_text[20];
+float pos_v;
+char pos_v_text[20];
+float frame_size;
+float frame_offset;
+float frame_color[3];
+int max_border_size;
+int basis;
+
+@params cacorrect 2 size 8
+int avoidshift;
+int iterations;
+
+@params cacorrectrgb 1 size 20
+int guide_channel;
+float radius;
+float strength;
+int mode;
+int refine_manifolds;
+
+@params channelmixer 1 size 84
+float red[7];
+float green[7];
+float blue[7];
+
+@params channelmixerrgb 3 size 160
+float red[4];
+float green[4];
+float blue[4];
+float saturation[4];
+float lightness[4];
+float grey[4];
+int normalize_R;
+int normalize_G;
+int normalize_B;
+int normalize_sat;
+int normalize_light;
+int normalize_grey;
+int illuminant;
+int illum_fluo;
+int illum_led;
+int adaptation;
+float x;
+float y;
+float temperature;
+float gamut;
+int clip;
+int version;
+
+@params colisa 1 size 12
+float contrast;
+float brightness;
+float saturation;
+
+@params colorbalance 3 size 68
+int mode;
+float lift[4];
+float gamma[4];
+float gain[4];
+float saturation;
+float contrast;
+float grey;
+float saturation_out;
+
+@params colorbalancergb 4 size 128
+float shadows_Y;
+float shadows_C;
+float shadows_H;
+float midtones_Y;
+float midtones_C;
+float midtones_H;
+float highlights_Y;
+float highlights_C;
+float highlights_H;
+float global_Y;
+float global_C;
+float global_H;
+float shadows_weight;
+float white_fulcrum;
+float highlights_weight;
+float chroma_shadows;
+float chroma_highlights;
+float chroma_global;
+float chroma_midtones;
+float saturation_global;
+float saturation_highlights;
+float saturation_midtones;
+float saturation_shadows;
+float hue_angle;
+float brilliance_global;
+float brilliance_highlights;
+float brilliance_midtones;
+float brilliance_shadows;
+float mask_grey_fulcrum;
+float vibrance;
+float grey_fulcrum;
+float contrast;
+
+@params colorbalancergb 5 size 132
+float shadows_Y;
+float shadows_C;
+float shadows_H;
+float midtones_Y;
+float midtones_C;
+float midtones_H;
+float highlights_Y;
+float highlights_C;
+float highlights_H;
+float global_Y;
+float global_C;
+float global_H;
+float shadows_weight;
+float white_fulcrum;
+float highlights_weight;
+float chroma_shadows;
+float chroma_highlights;
+float chroma_global;
+float chroma_midtones;
+float saturation_global;
+float saturation_highlights;
+float saturation_midtones;
+float saturation_shadows;
+float hue_angle;
+float brilliance_global;
+float brilliance_highlights;
+float brilliance_midtones;
+float brilliance_shadows;
+float mask_grey_fulcrum;
+float vibrance;
+float grey_fulcrum;
+float contrast;
+int saturation_formula;
+
+@params colorchecker 2 size 1180
+float source_L[49];
+float source_a[49];
+float source_b[49];
+float target_L[49];
+float target_a[49];
+float target_b[49];
+int num_patches;
+
+@params colorcontrast 1 size 16
+float a_steepness;
+float a_offset;
+float b_steepness;
+float b_offset;
+
+@params colorcontrast 2 size 20
+float a_steepness;
+float a_offset;
+float b_steepness;
+float b_offset;
+int unbound;
+
+@params colorcorrection 1 size 20
+float hia;
+float hib;
+float loa;
+float lob;
+float saturation;
+
+@params colorequal 4 size 128
+float threshold;
+float smoothing_hue;
+float contrast;
+float white_level;
+float chroma_size;
+float param_size;
+int use_filter;
+float sat_red;
+float sat_orange;
+float sat_yellow;
+float sat_green;
+float sat_cyan;
+float sat_blue;
+float sat_lavender;
+float sat_magenta;
+float hue_red;
+float hue_orange;
+float hue_yellow;
+float hue_green;
+float hue_cyan;
+float hue_blue;
+float hue_lavender;
+float hue_magenta;
+float bright_red;
+float bright_orange;
+float bright_yellow;
+float bright_green;
+float bright_cyan;
+float bright_blue;
+float bright_lavender;
+float bright_magenta;
+float hue_shift;
+
+@params colorharmonizer 1 size 60
+int rule;
+float anchor_hue;
+float pull_strength;
+float neutral_protection;
+float pull_width;
+float custom_hue[4];
+int num_custom_nodes;
+float node_saturation[4];
+float smoothing;
+
+@params colorin 4 size 116
+int type;
+char filename[100];
+int intent;
+int normalize;
+int blue_mapping;
+
+@params colorin 7 size 1044
+int type;
+char filename[512];
+int intent;
+int normalize;
+int blue_mapping;
+int type_work;
+char filename_work[512];
+
+@params colorize 2 size 20
+float hue;
+float saturation;
+float source_lightness_mix;
+float lightness;
+int version;
+
+@params colorout 4 size 108
+int type;
+char filename[100];
+int intent;
+
+@params colorout 5 size 520
+int type;
+char filename[512];
+int intent;
+
+@params colorzones 3 size 200
+int channel;
+float equalizer_x[3][8];
+float equalizer_y[3][8];
+float strength;
+
+@params colorzones 5 size 520
+int channel;
+dt_iop_colorzones_node_t curve[3][20];
+int curve_num_nodes[3];
+int curve_type[3];
+float strength;
+int mode;
+int splines_version;
+
+@params crop 3 size 24
+float cx;
+float cy;
+float cw;
+float ch;
+int ratio_n;
+int ratio_d;
+
+@params defringe 1 size 12
+float radius;
+float thresh;
+int op_mode;
+
+@params demosaic 3 size 20
+int green_eq;
+float median_thrs;
+uint color_smoothing;
+int demosaicing_method;
+int lmmse_refine;
+
+@params demosaic 4 size 24
+int green_eq;
+float median_thrs;
+int color_smoothing;
+int demosaicing_method;
+int lmmse_refine;
+float dual_thrs;
+
+@params demosaic 6 size 48
+int green_eq;
+float median_thrs;
+int color_smoothing;
+int demosaicing_method;
+int lmmse_refine;
+float dual_thrs;
+float cs_radius;
+float cs_thrs;
+float cs_boost;
+int cs_iter;
+float cs_center;
+int cs_enabled;
+
+@params denoiseprofile 3 size 36
+float radius;
+float strength;
+float a[3];
+float b[3];
+int mode;
+
+@params denoiseprofile 11 size 412
+float radius;
+float nbhood;
+float strength;
+float shadows;
+float bias;
+float scattering;
+float central_pixel_weight;
+float overshooting;
+float a[3];
+float b[3];
+int mode;
+float x[6][7];
+float y[6][7];
+int wb_adaptive_anscombe;
+int fix_anscombe_and_nlmeans_norm;
+int use_new_vst;
+int wavelet_color_mode;
+
+@params denoiseprofile 12 size 416
+float radius;
+float nbhood;
+float strength;
+float shadows;
+float bias;
+float scattering;
+float central_pixel_weight;
+float overshooting;
+float a[3];
+float b[3];
+int mode;
+float x[6][7];
+float y[6][7];
+int wb_adaptive_anscombe;
+int fix_anscombe_and_nlmeans_norm;
+int use_new_vst;
+int wavelet_color_mode;
+int compensate_hilite_pres;
+
+@params diffuse 2 size 60
+int iterations;
+float sharpness;
+int radius;
+float regularization;
+float variance_threshold;
+float anisotropy_first;
+float anisotropy_second;
+float anisotropy_third;
+float anisotropy_fourth;
+float threshold;
+float first;
+float second;
+float third;
+float fourth;
+int radius_center;
+
+@params dither 1 size 32
+int dither_type;
+int palette;
+float random_radius;
+float random_range[4];
+float random_damping;
+
+@params exposure 5 size 20
+int mode;
+float black;
+float exposure;
+float deflicker_percentile;
+float deflicker_target_level;
+
+@params exposure 6 size 24
+int mode;
+float black;
+float exposure;
+float deflicker_percentile;
+float deflicker_target_level;
+int compensate_exposure_bias;
+
+@params exposure 7 size 28
+int mode;
+float black;
+float exposure;
+float deflicker_percentile;
+float deflicker_target_level;
+int compensate_exposure_bias;
+int compensate_hilite_pres;
+
+@params filmic 2 size 56
+float grey_point_source;
+float black_point_source;
+float white_point_source;
+float security_factor;
+float grey_point_target;
+float black_point_target;
+float white_point_target;
+float output_power;
+float latitude_stops;
+float contrast;
+float saturation;
+float balance;
+int interpolator;
+int preserve_color;
+
+@params filmic 3 size 60
+float grey_point_source;
+float black_point_source;
+float white_point_source;
+float security_factor;
+float grey_point_target;
+float black_point_target;
+float white_point_target;
+float output_power;
+float latitude_stops;
+float contrast;
+float saturation;
+float global_saturation;
+float balance;
+int interpolator;
+int preserve_color;
+
+@params filmicrgb 1 size 52
+float grey_point_source;
+float black_point_source;
+float white_point_source;
+float security_factor;
+float grey_point_target;
+float black_point_target;
+float white_point_target;
+float output_power;
+float latitude;
+float contrast;
+float saturation;
+float balance;
+int preserve_color;
+
+@params filmicrgb 4 size 112
+float grey_point_source;
+float black_point_source;
+float white_point_source;
+float reconstruct_threshold;
+float reconstruct_feather;
+float reconstruct_bloom_vs_details;
+float reconstruct_grey_vs_color;
+float reconstruct_structure_vs_texture;
+float security_factor;
+float grey_point_target;
+float black_point_target;
+float white_point_target;
+float output_power;
+float latitude;
+float contrast;
+float saturation;
+float balance;
+float noise_level;
+int preserve_color;
+int version;
+int auto_hardness;
+int custom_grey;
+int high_quality_reconstruction;
+int noise_distribution;
+int shadows;
+int highlights;
+int compensate_icc_black;
+int internal_version;
+
+@params filmicrgb 5 size 112
+float grey_point_source;
+float black_point_source;
+float white_point_source;
+float reconstruct_threshold;
+float reconstruct_feather;
+float reconstruct_bloom_vs_details;
+float reconstruct_grey_vs_color;
+float reconstruct_structure_vs_texture;
+float security_factor;
+float grey_point_target;
+float black_point_target;
+float white_point_target;
+float output_power;
+float latitude;
+float contrast;
+float saturation;
+float balance;
+float noise_level;
+int preserve_color;
+int version;
+int auto_hardness;
+int custom_grey;
+int high_quality_reconstruction;
+int noise_distribution;
+int shadows;
+int highlights;
+int compensate_icc_black;
+int spline_version;
+
+@params filmicrgb 6 size 116
+float grey_point_source;
+float black_point_source;
+float white_point_source;
+float reconstruct_threshold;
+float reconstruct_feather;
+float reconstruct_bloom_vs_details;
+float reconstruct_grey_vs_color;
+float reconstruct_structure_vs_texture;
+float security_factor;
+float grey_point_target;
+float black_point_target;
+float white_point_target;
+float output_power;
+float latitude;
+float contrast;
+float saturation;
+float balance;
+float noise_level;
+int preserve_color;
+int version;
+int auto_hardness;
+int custom_grey;
+int high_quality_reconstruction;
+int noise_distribution;
+int shadows;
+int highlights;
+int compensate_icc_black;
+int spline_version;
+int enable_highlight_reconstruction;
+
+@params flip 2 size 4
+int orientation;
+
+@params gamma 1 size 8
+float gamma;
+float linear;
+
+@params graduatednd 1 size 24
+float density;
+float hardness;
+float rotation;
+float offset;
+float hue;
+float saturation;
+
+@params grain 1 size 12
+int channel;
+float scale;
+float strength;
+
+@params grain 2 size 16
+int channel;
+float scale;
+float strength;
+float midtones_bias;
+
+@params hazeremoval 1 size 8
+float strength;
+float distance;
+
+@params highlights 4 size 48
+int mode;
+float blendL;
+float blendC;
+float strength;
+float clip;
+float noise_level;
+int iterations;
+int scales;
+float candidating;
+float combine;
+int recovery;
+float solid_color;
+
+@params hotpixels 1 size 16
+float strength;
+float threshold;
+int markfixed;
+int permissive;
+
+@params lens 5 size 304
+int modify_flags;
+int inverse;
+float scale;
+float crop;
+float focal;
+float aperture;
+float distance;
+int target_geom;
+char camera[128];
+char lens[128];
+int tca_override;
+float tca_r;
+float tca_b;
+int modified;
+
+@params lens 10 size 356
+int method;
+int modify_flags;
+int inverse;
+float scale;
+float crop;
+float focal;
+float aperture;
+float distance;
+int target_geom;
+char camera[128];
+char lens[128];
+int tca_override;
+float tca_r;
+float tca_b;
+float cor_dist_ft;
+float cor_vig_ft;
+float cor_ca_r_ft;
+float cor_ca_b_ft;
+float scale_md_v1;
+int md_version;
+float scale_md;
+int has_been_set;
+float v_strength;
+float v_radius;
+float v_steepness;
+float reserved[2];
+
+@params levels 2 size 28
+int mode;
+float black;
+float gray;
+float white;
+float levels[3];
+
+@params lut3d 3 size 12940
+char filepath[512];
+int colorspace;
+int interpolation;
+int nb_keypoints;
+char c_clut[12288];
+char lutname[128];
+
+@params mask_manager 2 size 4
+int dummy;
+
+@params monochrome 2 size 16
+float a;
+float b;
+float size;
+float highlights;
+
+@params profile_gamma 1 size 8
+float linear;
+float gamma;
+
+@params rawprepare 2 size 32
+int left;
+int top;
+int right;
+int bottom;
+u16 raw_black_level_separate[4];
+u16 raw_white_point;
+int flat_field;
+
+@params retouch 3 size 13260
+dt_iop_retouch_form_data_t rt_forms[300];
+int algorithm;
+int num_scales;
+int curr_scale;
+int merge_from_scale;
+float preview_levels[3];
+int blur_type;
+float blur_radius;
+int fill_mode;
+float fill_color[3];
+float fill_brightness;
+int max_heal_iter;
+
+@params rgbcurve 1 size 516
+dt_iop_rgbcurve_node_t curve_nodes[3][20];
+int curve_num_nodes[3];
+int curve_type[3];
+int curve_autoscale;
+int compensate_middle_grey;
+int preserve_colors;
+
+@params shadhi 5 size 48
+int order;
+float radius;
+float shadows;
+float whitepoint;
+float highlights;
+float reserved2;
+float compress;
+float shadows_ccorrect;
+float highlights_ccorrect;
+uint flags;
+float low_approximation;
+int shadhi_algo;
+
+@params sharpen 1 size 12
+float radius;
+float amount;
+float threshold;
+
+@params sigmoid 3 size 56
+float middle_grey_contrast;
+float contrast_skewness;
+float display_white_target;
+float display_black_target;
+int color_processing;
+float hue_preservation;
+float red_inset;
+float red_rotation;
+float green_inset;
+float green_rotation;
+float blue_inset;
+float blue_rotation;
+float purity;
+int base_primaries;
+
+@params soften 1 size 16
+float size;
+float saturation;
+float brightness;
+float amount;
+
+@params splittoning 1 size 24
+float shadow_hue;
+float shadow_saturation;
+float highlight_hue;
+float highlight_saturation;
+float balance;
+float compress;
+
+@params temperature 2 size 16
+float temp_out;
+float coeffs[3];
+
+@params temperature 4 size 20
+float red;
+float green;
+float blue;
+float various;
+int preset;
+
+@params tonecurve 3 size 512
+dt_iop_tonecurve_node_t tonecurve[3][20];
+int tonecurve_nodes[3];
+int tonecurve_type[3];
+int tonecurve_autoscale_ab;
+int tonecurve_preset;
+
+@params tonecurve 4 size 516
+dt_iop_tonecurve_node_t tonecurve[3][20];
+int tonecurve_nodes[3];
+int tonecurve_type[3];
+int tonecurve_autoscale_ab;
+int tonecurve_preset;
+int tonecurve_unbound_ab;
+
+@params tonecurve 5 size 520
+dt_iop_tonecurve_node_t tonecurve[3][20];
+int tonecurve_nodes[3];
+int tonecurve_type[3];
+int tonecurve_autoscale_ab;
+int tonecurve_preset;
+int tonecurve_unbound_ab;
+int preserve_colors;
+
+@params toneequal 2 size 72
+float noise;
+float ultra_deep_blacks;
+float deep_blacks;
+float blacks;
+float shadows;
+float midtones;
+float highlights;
+float whites;
+float speculars;
+float blending;
+float smoothing;
+float feathering;
+float quantization;
+float contrast_boost;
+float exposure_boost;
+int details;
+int method;
+int iterations;
+
+@params tonemap 1 size 8
+float contrast;
+float Fsize;
+
+@params velvia 2 size 8
+float strength;
+float bias;
+
+@params vibrance 2 size 4
+float amount;
+
+@params vignette 4 size 44
+float scale;
+float falloff_scale;
+float brightness;
+float saturation;
+dt_iop_vector_2d_t center;
+int autoratio;
+float whratio;
+float shape;
+int dithering;
+int unbound;
+
+@params watermark 7 size 880
+float opacity;
+float scale;
+float xoffset;
+float yoffset;
+int alignment;
+float rotate;
+int scale_base;
+int scale_img;
+int scale_svg;
+char filename[256];
+char text[512];
+float color[3];
+char font[64];
+
+@params zonesystem 1 size 104
+int size;
+float zone[25];
+
+@blend 1 size 12
+uint mode;
+float opacity;
+int mask_id;
+
+@blend 7 size 300
+uint mask_mode;
+uint blend_mode;
+float opacity;
+uint mask_combine;
+int mask_id;
+uint blendif;
+float radius;
+uint reserved[4];
+float blendif_parameters[64];
+
+@blend 8 size 316
+uint mask_mode;
+uint blend_mode;
+float opacity;
+uint mask_combine;
+int mask_id;
+uint blendif;
+float feathering_radius;
+uint feathering_guide;
+float blur_radius;
+float contrast;
+float brightness;
+uint reserved[4];
+float blendif_parameters[64];
+
+@blend 9 size 348
+uint mask_mode;
+uint blend_mode;
+float opacity;
+uint mask_combine;
+int mask_id;
+uint blendif;
+float feathering_radius;
+uint feathering_guide;
+float blur_radius;
+float contrast;
+float brightness;
+uint reserved[4];
+float blendif_parameters[64];
+char raster_mask_source[20];
+int raster_mask_instance;
+int raster_mask_id;
+int raster_mask_invert;
+
+@blend 10 size 420
+uint mask_mode;
+int blend_cst;
+uint blend_mode;
+float blend_parameter;
+float opacity;
+uint mask_combine;
+int mask_id;
+uint blendif;
+float feathering_radius;
+uint feathering_guide;
+float blur_radius;
+float contrast;
+float brightness;
+uint reserved[4];
+float blendif_parameters[64];
+float blendif_boost_factors[16];
+char raster_mask_source[20];
+int raster_mask_instance;
+int raster_mask_id;
+int raster_mask_invert;
+
+@blend 11 size 420
+uint mask_mode;
+int blend_cst;
+uint blend_mode;
+float blend_parameter;
+float opacity;
+uint mask_combine;
+int mask_id;
+uint blendif;
+float feathering_radius;
+uint feathering_guide;
+float blur_radius;
+float contrast;
+float brightness;
+float details;
+uint feather_version;
+uint reserved[2];
+float blendif_parameters[64];
+float blendif_boost_factors[16];
+char raster_mask_source[20];
+int raster_mask_instance;
+int raster_mask_id;
+int raster_mask_invert;
+
+@blend 13 size 420
+uint mask_mode;
+int blend_cst;
+uint blend_mode;
+float blend_parameter;
+float opacity;
+uint mask_combine;
+int mask_id;
+uint blendif;
+float feathering_radius;
+uint feathering_guide;
+float blur_radius;
+float contrast;
+float brightness;
+float details;
+uint feather_version;
+uint reserved[2];
+float blendif_parameters[64];
+float blendif_boost_factors[16];
+char raster_mask_source[20];
+int raster_mask_instance;
+int raster_mask_id;
+int raster_mask_invert;
+
+@blend 14 size 420
+uint mask_mode;
+int blend_cst;
+uint blend_mode;
+float blend_parameter;
+float opacity;
+uint mask_combine;
+int mask_id;
+uint blendif;
+float feathering_radius;
+uint feathering_guide;
+float blur_radius;
+float contrast;
+float brightness;
+float details;
+uint feather_version;
+uint reserved[2];
+float blendif_parameters[64];
+float blendif_boost_factors[16];
+char raster_mask_source[20];
+int raster_mask_instance;
+int raster_mask_id;
+int raster_mask_invert;

@@ -1,0 +1,24 @@
+[package]
+name = "pe-analyze"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "dtpilot: what a photo is (EXIF) and how it looks (measured on darktable's scene-linear render)"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+kamadak-exif.workspace = true
+pe-core.workspace = true
+pe-darktable.workspace = true
+pe-metrics.workspace = true
+pe-output.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+pe-testkit.workspace = true

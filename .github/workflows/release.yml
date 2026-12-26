@@ -1,0 +1,40 @@
+# Puts the Windows and macOS downloads into the release of a pushed version tag. The release must exist as a
+# draft (`gh release create vX --draft --prerelease`); the owner publishes it after looking at it.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  downloads:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    # To add files to the release.
+    permissions:
+      contents: write
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tests
+        run: cargo test --workspace
+      - name: Programs
+        shell: bash
+        run: sh packaging/package.sh
+      - name: Into the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" packaging/out/*.zip --repo "$GITHUB_REPOSITORY"

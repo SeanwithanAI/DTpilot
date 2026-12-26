@@ -1,0 +1,25 @@
+[package]
+name = "pe-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "dtpilot's windows, for Linux, macOS and Windows"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "dtpilot-window"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+eframe.workspace = true
+image.workspace = true
+rfd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+egui_kittest.workspace = true

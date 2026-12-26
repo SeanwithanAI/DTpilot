@@ -1,0 +1,41 @@
+[package]
+name = "pe-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "dtpilot command-line tool"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "dtpilot"
+path = "src/main.rs"
+
+[features]
+# The AI providers that contact a service (Claude, a local Ollama). Off by default: without it
+# only `--ai mock:FILE` exists and nothing can be sent anywhere.
+ai = ["pe-ai/http"]
+
+[dependencies]
+pe-ai.workspace = true
+pe-core.workspace = true
+pe-analyze.workspace = true
+pe-autopilot.workspace = true
+serde.workspace = true
+pe-darktable.workspace = true
+pe-output.workspace = true
+pe-report.workspace = true
+pe-metrics.workspace = true
+pe-mimic.workspace = true
+pe-taste.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+process-wrap.workspace = true
+
+[dev-dependencies]
+pe-testkit.workspace = true
+sha2.workspace = true
+tempfile.workspace = true

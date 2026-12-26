@@ -1,0 +1,19 @@
+[package]
+name = "pe-output"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The only code in dtpilot that writes files: confined to the output folder, logged, with backups"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+pe-core.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,25 @@
+[package]
+name = "pe-autopilot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "dtpilot: per-photo decisions (exposure, white balance, style) and the sidecar that carries them"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+pe-ai.workspace = true
+serde_json.workspace = true
+pe-analyze.workspace = true
+pe-darktable.workspace = true
+pe-taste.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+pe-core.workspace = true
+pe-testkit.workspace = true
+pe-metrics.workspace = true
+tempfile.workspace = true

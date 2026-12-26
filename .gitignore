@@ -1,0 +1,43 @@
+# Large binary images: keep them out of git (reference/ READMEs and .dtstyle files are committed)
+
+# RAW files (case-insensitive patterns for common camera formats)
+*.[aA][rR][wW]
+*.[sS][rR][fF]
+*.[sS][rR]2
+*.[cC][rR]2
+*.[cC][rR]3
+*.[nN][eE][fF]
+*.[nN][rR][wW]
+*.[rR][aA][fF]
+*.[oO][rR][fF]
+*.[rR][wW]2
+*.[pP][eE][fF]
+*.[dD][nN][gG]
+*.[iI][iI][qQ]
+*.3[fF][rR]
+
+# TIFF renders
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+
+# darktable databases, if any ever get copied in
+*.db
+*.db-*
+
+# Images under reference/ (backed up on the NAS). Text files stay committed:
+# .xmp, .dtstyle, .cube, README.md
+reference/**/*.[jJ][pP][gG]
+reference/**/*.[jJ][pP][eE][gG]
+reference/**/*.[pP][nN][gG]
+reference/**/*.[tT][iI][fF]
+reference/**/*.[tT][iI][fF][fF]
+reference/**/*.[dD][nN][gG]
+reference/**/*.[aA][rR][wW]
+
+# Rust build output
+/target/
+
+# Generated pictures and dtpilot output during development
+/results/
+/output/
+/packaging/out/
